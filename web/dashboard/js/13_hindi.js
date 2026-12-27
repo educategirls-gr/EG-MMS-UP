@@ -202,6 +202,7 @@
 
     // Plan saved
     'Meeting Plan Saved!': 'बैठक योजना सहेज ली गई!',
+    'Meeting Saved!': 'बैठक सहेज ली गई!',
     'ID': 'आईडी',
     'Meeting has been planned successfully!': 'बैठक सफलतापूर्वक नियोजित हो गई!',
     'This meeting will appear in Manage Meetings.': 'यह बैठक "बैठकों का प्रबंधन" में दिखाई देगी।',
@@ -370,6 +371,11 @@
     'Could not save. What you typed is safe, so try again when you have signal. If you close the app it will still be here.':
       'सहेजा नहीं जा सका। आपने जो लिखा है वह सुरक्षित है, नेटवर्क मिलने पर पुनः प्रयास करें। ऐप बंद करने पर भी यह यहीं रहेगा।',
     'Meeting Conducted Successfully!': 'बैठक सफलतापूर्वक संपन्न दर्ज हुई!',
+    'Generating the MoM document...': 'कार्यवृत्त (MoM) बन रहा है...',
+    'It opens here by itself when it is ready. If it does not, go back to the app: the MoM is also in My Meetings.':
+      'तैयार होते ही यह यहीं अपने आप खुलेगा। न खुले तो ऐप पर वापस जाएँ: कार्यवृत्त "मेरी बैठकें" में भी है।',
+    '📄 Open the MoM': '📄 कार्यवृत्त खोलें',
+    'The meeting is saved, but its MoM document could not be made.': 'बैठक सेव हो गई है, पर उसका कार्यवृत्त नहीं बन पाया।',
     'MoM and photos are available in My Meetings.': 'कार्यवृत्त और फ़ोटो "मेरी बैठकें" में उपलब्ध हैं।',
     'Follow-up Meeting Scheduled': 'अनुवर्ती बैठक तय हो गई',
 

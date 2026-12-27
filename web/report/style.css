@@ -248,6 +248,7 @@
       justify-content: center; gap: 3px; cursor: pointer;
       font-size: 10.5px; font-weight: 600; color: #9CA3AF;
       border: none; background: none; transition: color .15s;
+      text-align: center; line-height: 1.25;   /* five of them: "District Reports" takes two lines */
     }
     .mob-nav-btn.active { color: var(--eg-orange); }
     .mob-version { display: none; text-align: center; font-size: 10.5px; color: #9CA3AF; padding: 16px 0 2px; line-height: 1.5; }

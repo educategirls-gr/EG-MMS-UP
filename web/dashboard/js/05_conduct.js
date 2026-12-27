@@ -203,7 +203,8 @@
     clearModalAlert('conduct');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span>' + (allFiles.length ? 'Preparing photos...' : 'Generating MoM...');
-    if (allFiles.length === 0) { doSendConduct(m, date, btn, kp, [], followUp, outcome); return; }
+    var momWin = openMomWindow();
+    if (allFiles.length === 0) { doSendConduct(m, date, btn, kp, [], followUp, outcome, momWin); return; }
     var photos = [], shrunk = 0;
     allFiles.forEach(function(f) {
       compressPhoto(f, function(p) {
@@ -212,11 +213,12 @@
         // Nothing usable came back from any of them: say so rather than filing
         // the meeting silently without its photos.
         if (!photos.length) {
+          closeMomWindow(momWin);
           btn.disabled = false; btn.innerHTML = momBtnLabel();
           showModalAlert('conduct', 'The photos could not be read. Please pick them again.');
           return;
         }
-        doSendConduct(m, date, btn, kp, photos, followUp, outcome);
+        doSendConduct(m, date, btn, kp, photos, followUp, outcome, momWin);
       });
     });
   }
@@ -269,7 +271,35 @@
     var b = document.getElementById('conduct-submit-btn');
     if (b && !b.disabled) b.innerHTML = momBtnLabel();
   }
-  function doSendConduct(m, date, btn, kp, photos, followUp, outcome) {
+  // The MoM opens in a tab of its own (27 Dec 2026, from Rajasthan). The tab is
+  // opened on the tap itself, while it still counts as the officer's own action,
+  // or the browser blocks it as a pop-up; the document is loaded into it once
+  // the server has written it. Anything but a saved meeting with a MoM closes it.
+  function openMomWindow() {
+    if (!(document.getElementById('c-make-mom') || {}).checked) return null;
+    try {
+      var w = window.open('', '_blank');
+      if (!w) return null;
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoM</title></head>' +
+        '<body style="margin:0;font-family:Arial,sans-serif;color:#374151;"><div style="max-width:460px;margin:0 auto;padding:40px 24px;line-height:1.6;">' +
+        '<p style="font-size:18px;font-weight:700;color:#7B1010;margin:0 0 10px;">' + esc(hiT('Generating the MoM document...')) + '</p>' +
+        '<p style="font-size:14px;margin:0;">' + esc(hiT('It opens here by itself when it is ready. If it does not, go back to the app: the MoM is also in My Meetings.')) + '</p>' +
+        '</div></body></html>');
+      w.document.close();
+      try { w.opener = null; } catch (e2) {}   // the document cannot reach back into the app
+      return w;
+    } catch (e) { return null; }
+  }
+  function closeMomWindow(w) { try { if (w && !w.closed) w.close(); } catch (e) {} }
+  // Loads the finished MoM into that tab. False when there is no tab to load it
+  // into (blocked, or closed meanwhile): the success box then offers a button.
+  function showMomIn(w, url) {
+    if (!/^https:\/\//.test(url || '')) { closeMomWindow(w); return false; }
+    try { if (w && !w.closed) { w.location.replace(url); return true; } } catch (e) {}
+    return false;
+  }
+
+  function doSendConduct(m, date, btn, kp, photos, followUp, outcome, momWin) {
     var wantMom = (document.getElementById('c-make-mom') || {}).checked;
     btn.innerHTML = '<span class="spinner"></span>' + (wantMom ? 'Generating MoM...' : 'Saving...');
     var time = getPickerTime('ct-h', 'ct-m', 'ct-ap');
@@ -290,12 +320,15 @@
       followUp: followUp || null
     }, function(res) {
       btn.disabled = false; btn.innerHTML = momBtnLabel();
+      var momShown = false;
+      if (res.success) momShown = showMomIn(momWin, res.momUrl); else closeMomWindow(momWin);
       if (res.success) {
         clearConductDraft(m.meetingId);
         invalidateFrontCache();
         closeActionModal();
         if (res.photoError) showToast('⚠️ Photo upload failed: ' + res.photoError, 6000);
-        showConductSuccess(res.momUrl, res.photoFolderUrl, res.followUpId, followUp);
+        else if (wantMom && !res.momUrl) showToast('The meeting is saved, but its MoM document could not be made.', 8000);
+        showConductSuccess(momShown ? '' : res.momUrl, res.photoFolderUrl, res.followUpId, followUp);
         loadManageMeetings(true);
       } else if (res.message === 'POOR_NOTE') {
         showModalAlert('conduct', 'This does not read like a record of a real meeting, ' + (res.reason || 'it says very little') + '. Nothing has been saved, so please write what actually happened and save again.');
@@ -319,6 +352,7 @@
     }, function(e) {
       // No reply is not the same as "not saved": the server often finishes after
       // the connection has given up. So drop the kept lists and look first.
+      closeMomWindow(momWin);
       invalidateFrontCache();
       saveConductDraft();
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking...';
@@ -349,9 +383,12 @@
       showToast('The meeting was saved; the reply was only slow. Its MoM is in My Meetings.', 8000);
     }, notYet);
   }
+  // momUrl: only when the MoM could not be opened in its own tab.
   function showConductSuccess(momUrl, photoUrl, followUpId, followUp) {
-    var body = document.querySelector('#success-modal .modal-body');
-    var fuHtml = '';
+    var body = document.getElementById('success-conduct');
+    var fuHtml = '', momHtml = /^https:\/\//.test(momUrl || '')
+      ? '<div style="margin-top:14px;"><a href="' + esc(momUrl).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener" class="rep-link rep-link-mom" style="font-size:13px;padding:8px 18px;">📄 Open the MoM</a></div>'
+      : '';
     if (followUpId && followUp) {
       fuHtml = '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin:14px 0;text-align:left;">' +
         '<div style="font-size:12px;font-weight:700;color:#1D4ED8;margin-bottom:4px;">📅 Follow-up Meeting Scheduled</div>' +
@@ -363,8 +400,9 @@
       '<div style="font-size:44px;margin-bottom:10px;">✅</div>' +
       '<p style="font-size:15px;font-weight:700;color:#166534;margin-bottom:4px;">Meeting Conducted Successfully!</p>' +
       '<p style="font-size:12px;color:#6B7280;margin-bottom:4px;">MoM and photos are available in My Meetings.</p>' +
-      fuHtml +
+      fuHtml + momHtml +
       '<div style="margin-top:18px;"><button class="btn-submit" onclick="closeSuccessModal()" style="padding:10px 32px;background:#166534;font-size:13px;">✕ &nbsp;Close</button></div>';
+    showSuccessPart('conduct', 'Meeting Saved!');
     document.getElementById('success-mtg-id').textContent = '';
     document.getElementById('success-overlay').style.display = '';
     document.getElementById('success-modal').style.display   = '';

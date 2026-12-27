@@ -199,7 +199,7 @@ Also here:
 
 - **Conduct date** defaults to today, is editable backwards for a meeting filed late, and cannot be set in the future.
 - **Photos** are resized to 1600px and re-encoded as JPEG in the browser before upload. They were previously sent exactly as the camera took them: three or four megabytes each, a third larger again as base64, up to five of them. Anything that cannot be decoded is sent untouched, because losing a photo is worse than sending a large one.
-- **The MoM document is optional and off by default.** Writing it is four to six seconds of Google Docs calls and most meetings do not need one.
+- **The MoM document is optional and off by default.** Writing it is four to six seconds of Google Docs calls and most meetings do not need one. When it is ticked, a new tab opens on the tap itself (later, the browser would block it as a pop-up) and the finished document is loaded into it. Any other ending closes that tab, and if no tab could be opened the success box has an "Open the MoM" button.
 - **One conducted record per meeting.** A second attempt is refused before the photos are uploaded, so a repeat leaves nothing behind in Drive either.
 - **A note repeated word for word** from one of that officer's own earlier meetings is refused.
 - **A draft** of everything typed is kept in `localStorage` and restored if the save fails. Photos are not kept: five files at 3MB would not fit.
@@ -237,6 +237,8 @@ District filters accept several districts at once, as tap-on tap-off chips behin
 | stakeholders.html | Relationships by office, transfers, coverage |
 
 **After any edit to `web/report/`, run `node build-pages.js` and commit it with all four pages.** Never hand edit any of the four in `docs/`; `scripts/tests/page-build.test.js` fails until they match the source.
+
+**The way back to the app.** The side menu and the phone's bottom bar start with a link to `dashboard.html`: "Back to Dashboard" / "Home" for someone signed in, "Sign in" for anyone else, whom `dashboard.html` sends on to the sign-in page. Inside the dashboard the portal has no menu of its own, so the link does not show there.
 
 **No login.** These pages read `docs/data/*.json`, a snapshot committed by a GitHub Action, and fall back to a live Apps Script call if the file is missing. The snapshot serves the same 242KB in half a second where Apps Script takes four to six. A chip shows the snapshot time and forces a live fetch if pressed.
 
