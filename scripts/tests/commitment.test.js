@@ -63,7 +63,7 @@ ok('very long text cut at 300', S.cleanCommitment_({ outcome: 'Commitment', comm
 
 // Wired in after the outcome is written, in a try of its own, so a failure
 // here can never fail the conduct or lose the outcome.
-const cm = fnSrc(gs, 'conductMeeting');
+const cm = fnSrc(gs, 'conductMeetingNow_');
 const iOutcome = cm.indexOf('cSheet.getRange(clr, COL_CON_OUTCOME).setValue(oc)');
 const iCommit = cm.indexOf('try { saveCommitment_(cSheet, clr, payload); } catch (cmErr) {}');
 ok('conductMeeting calls it after the outcome, inside its own try', iOutcome > 0 && iCommit > iOutcome);

@@ -226,8 +226,13 @@ function ROWS_status() {
 }
 
 function invalidateUser(email, district) {
+  // Dashboard totals are cached per view as 'stats_<email>_<all>_<district>'
+  // (getDashboardStats). Clearing 'stats_<email>_0' and '_1' never matched one,
+  // so totals stayed old for up to ten minutes after every save. The writer's
+  // own views go here, by district below, and the open portal's ('stats__1_',
+  // email empty). Found in the Rajasthan copy, fixed here Dec 2026.
   var keys = ['emp_' + email,
-       'stats_' + email + '_0', 'stats_' + email + '_1',
+       'stats_' + email + '_0_', 'stats_' + email + '_1_', 'stats__0_', 'stats__1_',
        'rep_' + email,
        'mymt_' + email, 'allmymt_' + email,
        'mymtg_' + email, 'planmtg_' + email,
@@ -251,12 +256,47 @@ function invalidateUser(email, district) {
       if (!k || seen[k]) return;
       seen[k] = 1;
       keys.push('distMtg_' + k);            // matches getDistrictAllMeetings
+      keys.push('stats_' + email + '_0_' + k, 'stats_' + email + '_1_' + k);
       var z = districtToZone_(x);
       if (z) keys.push('zoneMtg_' + z);     // matches getZoneAllMeetings
     });
   } catch (e) { /* the user's own keys are cleared either way */ }
   cDel.apply(null, keys);
   sheetRowsDropAll_();   // the shared sheet copies too, or a write would stay invisible
+}
+
+// Editor helper: run after editing the sheet by hand (deleting rows, fixing a
+// name). The app clears its caches on every save it makes itself, but it cannot
+// see an edit made straight in the sheet, so that shows only as the caches
+// expire, up to fifteen minutes. This clears every one at once: the shared
+// sheet copies, the portal's data, and each person's lists and dashboard views.
+// Changes nothing in the sheet.
+function CACHE_clearAll() {
+  var keys = ['reportData', 'empMaster', 'allEmp', 'stateMtg_all', 'docUrlMap', 'meetingZoneMap', 'stats__0_', 'stats__1_'];
+  var mirror = empMirrorRead_() || {}, people = Object.keys(mirror), names = {};
+  // Districts as the zone list spells them and as the employee sheet does
+  // (MAHARAJGANJ / MAHRAJGANJ): the keys carry whichever the session had.
+  allDistrictNames_().forEach(function(d) { names[d.toLowerCase()] = 1; });
+  people.forEach(function(e) {
+    [mirror[e].district].concat(mirror[e].districts || []).forEach(function(d) {
+      if (d) names[d.toString().trim().toLowerCase()] = 1;
+    });
+  });
+  var dists = Object.keys(names);
+  dists.forEach(function(d) { keys.push('distMtg_' + d, 'distEmp_' + d); });
+  for (var z in ZONE_DISTRICTS) keys.push('zoneMtg_' + z, 'zoneEmp_' + z);
+  people.forEach(function(e) {
+    keys.push('emp_' + e, 'rep_' + e, 'mymt_' + e, 'allmymt_' + e, 'mymtg_' + e, 'planmtg_' + e);
+    ['0', '1'].forEach(function(f) {
+      keys.push('stats_' + e + '_' + f + '_');
+      dists.forEach(function(d) { keys.push('stats_' + e + '_' + f + '_' + d); });
+    });
+  });
+  for (var i = 0; i < keys.length; i += 100) cDel.apply(null, keys.slice(i, i + 100));
+  sheetRowsDropAll_();
+  Logger.log('Cleared ' + keys.length + ' cached entries for ' + people.length + ' people, and the shared sheet copies. ' +
+             'Everyone sees the sheet as it is now on their next refresh.');
+  return keys.length;
 }
 
 // ------------------------------------------------------------
@@ -686,7 +726,7 @@ function apiResponse(e, method) {
                                                                                   : { success:false, message:'BODY_MISSING' };
         else if (action === 'transcribeVoice')             result = body.audio ? transcribeVoice(session, body.audio, body.mime || '')
                                                                                : { success:false, message:'BODY_MISSING' };
-        else if (action === 'sendMeetingFeedback')         result = (body.meetingId && body.text) ? sendMeetingFeedback(session, body.meetingId, body.text)
+        else if (action === 'sendMeetingFeedback')         result = (body.meetingId && body.text) ? sendMeetingFeedback(session, body.meetingId, body.text, body.reqId)
                                                                                                : { success:false, message:'BODY_MISSING' };
         else if (action === 'getDashboardStats')    result = getDashboardStats(session.email, e.parameter.all === '1', resolveActiveDistrict_(session, e.parameter.district));
         else if (action === 'getDistrictReport') {
@@ -1605,7 +1645,20 @@ function getDropdownData(email) {
 //
 // The officer's address is looked up here from the meeting id rather than sent
 // up by the browser, so the page never has to hold anyone's email.
-function sendMeetingFeedback(session, meetingId, text) {
+// Each feedback carries a request id from the page. A reply can be lost on the
+// way back while the email has gone, so the page asks again with the same id.
+// The id is remembered here for half an hour: 'pending' while sending, then who
+// it went to. A repeat is answered without a second email.
+var FEEDBACK_SEEN_SECS = 1800;
+function sendMeetingFeedback(session, meetingId, text, reqId) {
+  var seenKey = reqId ? 'fbsent_' + reqId.toString().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) : '';
+  var seenCache = CacheService.getScriptCache();
+  if (seenKey) {
+    var seen = null;
+    try { seen = seenCache.get(seenKey); } catch (e) {}
+    if (seen === 'pending') return { success:false, message:'IN_PROGRESS' };
+    if (seen) return { success:true, sentTo:seen, repeat:true };
+  }
   meetingId = (meetingId || '').toString().trim();
   text      = (text || '').toString().trim();
   if (!meetingId) return { success:false, message:'No meeting id' };
@@ -1666,6 +1719,7 @@ function sendMeetingFeedback(session, meetingId, text) {
       _emailEsc(from) + ' is on it and will get your reply.</p>' +
     '</div>';
 
+  if (seenKey) { try { seenCache.put(seenKey, 'pending', 120); } catch (e) {} }
   try {
     MailApp.sendEmail({
       to: m.email,
@@ -1676,9 +1730,12 @@ function sendMeetingFeedback(session, meetingId, text) {
       name: 'EG-MMS ' + STATE_NAME
     });
   } catch (e) {
+    if (seenKey) { try { seenCache.remove(seenKey); } catch (e2) {} }
     return { success:false, message:'The email could not be sent: ' + e.message };
   }
-  return { success:true, sentTo:m.officer || m.email };
+  var sentTo = m.officer || m.email;
+  if (seenKey) { try { seenCache.put(seenKey, sentTo, FEEDBACK_SEEN_SECS); } catch (e) {} }
+  return { success:true, sentTo:sentTo };
 }
 
 // ------------------------------------------------------------
@@ -2113,7 +2170,22 @@ function noteLooksFake_(text) {
   return '';
 }
 
+// One save of a meeting at a time. A save with a MoM can outlast the browser's
+// patience; the officer then presses Save again, and a second save that started
+// before the first had written its row would file the meeting twice. While one
+// is running, another for the same meeting is told so and the page waits for
+// the first. Five minutes, inside the six an execution may run, so a crashed
+// save cannot block the meeting for long.
+var CONDUCT_LOCK_SECS = 300;
 function conductMeeting(payload) {
+  var key = 'conducting_' + ((payload && payload.meetingId) || '').toString().trim();
+  var cache = CacheService.getScriptCache();
+  try { if (cache.get(key)) return { success: false, message: 'IN_PROGRESS' }; cache.put(key, '1', CONDUCT_LOCK_SECS); } catch (e) {}
+  try { return conductMeetingNow_(payload); }
+  finally { try { cache.remove(key); } catch (e) {} }
+}
+
+function conductMeetingNow_(payload) {
   try {
     if (sheetBreakerTripped_()) return { success: false, message: SHEET_BUSY_MSG };
     var ss  = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -2137,6 +2209,9 @@ function conductMeeting(payload) {
           var mine = (payload.email || '').toString().trim().toLowerCase();
           for (var dI = cdAll.length - 1; dI >= 1 && dI > cdAll.length - 200; dI--) {
             if ((cdAll[dI][4] || '').toString().trim().toLowerCase() !== mine) continue;
+            // This very meeting saved a moment ago is not an earlier meeting;
+            // the check below answers ALREADY_CONDUCTED for it.
+            if ((cdAll[dI][0] || '').toString().trim() === (payload.meetingId || '').toString().trim()) continue;
             var prev = (cdAll[dI][15] || '').toString().trim().toLowerCase().replace(/\s+/g, ' ');
             if (prev && prev === incoming) {
               return { success:false, message:'DUPLICATE_NOTE' };
@@ -2557,6 +2632,7 @@ function postponeMeeting_(payload) {
           planSheet.getRange(i+1, 6).setValue(payload.newDate);    // F new date
           planSheet.getRange(i+1, 14).setValue('Postponed');       // N keep as Postponed so user sees it was rescheduled
           planSheet.getRange(i+1, 17).setValue('Postponed from ' + payload.originalDate + (payload.reason ? ': ' + payload.reason : '')); // Q reason
+          calEventMove_(pd[i][COL_CAL_EVENT - 1], payload.newDate, pd[i][6], pd[i][7]);   // same time, new day
           break;
         }
       }
@@ -2580,7 +2656,7 @@ function postponeMeeting_(payload) {
       now.toLocaleString('en-IN')
     ]);
 
-    invalidateUser((payload.email || '').trim().toLowerCase());
+    invalidateUser((payload.email || '').trim().toLowerCase(), (payload.district || '').toString());
     return { success: true };
   } catch(err) {
     return { success: false, message: err.message };
@@ -2656,8 +2732,9 @@ function cancelMeeting_(payload) {
 
     // Update status in Plan Meetings to "Cancelled" - NEVER delete, keeps master ledger intact for dashboard reporting
     sheet.getRange(rowIdx + 1, 14).setValue('Cancelled');
+    calEventDrop_(rowData[COL_CAL_EVENT - 1]);   // not held: off the officer's calendar
 
-    invalidateUser((payload.email || '').trim().toLowerCase());
+    invalidateUser((payload.email || '').trim().toLowerCase(), (rowData[1] || '').toString());
     return { success: true };
   } catch(err) {
     return { success: false, message: err.message };
@@ -2943,14 +3020,14 @@ function getDistrictAllMeetings(district) {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var meetings = [];
 
-    // 1. Plan Meetings - Planned / Follow-up only (Cancelled/Postponed go to their own sheets)
+    // 1. Plan Meetings - Planned / Follow-up / Postponed (at its new date)
     var planSheet = ss.getSheetByName(MEETINGS_SHEET);
     if (planSheet) {
       var pd = (sheetRows_(MEETINGS_SHEET) || []);
       for (var i = 1; i < pd.length; i++) {
         if ((pd[i][1] || '').toString().trim().toLowerCase() !== distL) continue;
         var st = (pd[i][13] || 'Planned').toString();
-        if (st !== 'Planned' && st !== 'Follow-up') continue;
+        if (st !== 'Planned' && st !== 'Follow-up' && st !== 'Postponed') continue;
         meetings.push({
           meetingId:    (pd[i][0]  || '').toString(),
           employeeName: (pd[i][2]  || '').toString(),
@@ -2962,7 +3039,8 @@ function getDistrictAllMeetings(district) {
           purpose:      (pd[i][11] || '').toString(),
           colleagueName:(pd[i][17] || '').toString(),
           colleaguePost:(pd[i][18] || '').toString(),
-          status: st, conductDate: '', keyPoints: '', photoLink: '', momLink: '', reason: ''
+          status: st, conductDate: '', keyPoints: '', photoLink: '', momLink: '',
+          reason: st === 'Postponed' ? (pd[i][16] || '').toString() : ''
         });
       }
     }
@@ -2993,30 +3071,9 @@ function getDistrictAllMeetings(district) {
       }
     }
 
-    // 3. Postponed
-    var postSheet = ss.getSheetByName(POSTPONED_SHEET);
-    if (postSheet) {
-      var xd = (sheetRows_(POSTPONED_SHEET) || []), seenP = {};   // a reschedule sent twice shows once
-      for (var i = 1; i < xd.length; i++) {
-        if ((xd[i][1] || '').toString().trim().toLowerCase() !== distL) continue;
-        var pKey = (xd[i][0] || '') + '|' + dayKey_(xd[i][7]) + '|' + dayKey_(xd[i][8]);
-        if (seenP[pKey]) continue; seenP[pKey] = 1;
-        meetings.push({
-          meetingId:    (xd[i][0] || '').toString(),
-          employeeName: (xd[i][2] || '').toString(),
-          designation:  '',
-          date:         fmtDateVal(xd[i][7]),
-          conductDate:  '',
-          type:         '',
-          adhikariName: (xd[i][4] || '').toString(),
-          adhikariPost: (xd[i][5] || '').toString(),
-          purpose:      (xd[i][6] || '').toString(),
-          reason:       (xd[i][9] || '').toString(),
-          colleagueName:'', colleaguePost:'', keyPoints:'', photoLink:'', momLink:'',
-          status: 'Postponed'
-        });
-      }
-    }
+    // 3. Postponed: shown by the plan row above, at its new date. The Postponed
+    //    Meetings tab is the history of each move; listing it as well put the
+    //    meeting at its old date and never at the new one.
 
     // 4. Cancelled
     var cancelSheet = ss.getSheetByName(CANCELLED_SHEET);
@@ -3065,14 +3122,14 @@ function getStateAllMeetings() {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var meetings = [];
 
-    // 1. Plan Meetings - Planned / Follow-up only
+    // 1. Plan Meetings - Planned / Follow-up / Postponed (at its new date)
     var planSheet = ss.getSheetByName(MEETINGS_SHEET);
     if (planSheet) {
       var pd = (sheetRows_(MEETINGS_SHEET) || []);
       for (var i = 1; i < pd.length; i++) {
         if (!pd[i][0]) continue;
         var st = (pd[i][13] || 'Planned').toString();
-        if (st !== 'Planned' && st !== 'Follow-up') continue;
+        if (st !== 'Planned' && st !== 'Follow-up' && st !== 'Postponed') continue;
         meetings.push({
           meetingId:    (pd[i][0]  || '').toString(),
           district:     (pd[i][1]  || '').toString(),
@@ -3085,7 +3142,8 @@ function getStateAllMeetings() {
           purpose:      (pd[i][11] || '').toString(),
           colleagueName:(pd[i][17] || '').toString(),
           colleaguePost:(pd[i][18] || '').toString(),
-          status: st, conductDate: '', keyPoints: '', photoLink: '', momLink: '', reason: ''
+          status: st, conductDate: '', keyPoints: '', photoLink: '', momLink: '',
+          reason: st === 'Postponed' ? (pd[i][16] || '').toString() : ''
         });
       }
     }
@@ -3117,31 +3175,9 @@ function getStateAllMeetings() {
       }
     }
 
-    // 3. Postponed
-    var postSheet = ss.getSheetByName(POSTPONED_SHEET);
-    if (postSheet) {
-      var xd = (sheetRows_(POSTPONED_SHEET) || []), seenP = {};   // a reschedule sent twice shows once
-      for (var i = 1; i < xd.length; i++) {
-        if (!xd[i][0]) continue;
-        var pKey = xd[i][0] + '|' + dayKey_(xd[i][7]) + '|' + dayKey_(xd[i][8]);
-        if (seenP[pKey]) continue; seenP[pKey] = 1;
-        meetings.push({
-          meetingId:    (xd[i][0] || '').toString(),
-          district:     (xd[i][1] || '').toString(),
-          employeeName: (xd[i][2] || '').toString(),
-          designation:  '',
-          date:         fmtDateVal(xd[i][7]),
-          conductDate:  '',
-          type:         '',
-          adhikariName: (xd[i][4] || '').toString(),
-          adhikariPost: (xd[i][5] || '').toString(),
-          purpose:      (xd[i][6] || '').toString(),
-          reason:       (xd[i][9] || '').toString(),
-          colleagueName:'', colleaguePost:'', keyPoints:'', photoLink:'', momLink:'',
-          status: 'Postponed'
-        });
-      }
-    }
+    // 3. Postponed: shown by the plan row above, at its new date. The Postponed
+    //    Meetings tab is the history of each move; listing it as well put the
+    //    meeting at its old date and never at the new one.
 
     // 4. Cancelled
     var cancelSheet = ss.getSheetByName(CANCELLED_SHEET);
@@ -3210,6 +3246,12 @@ var DISTRICT_ALIASES = {
   'SANTRAVIDASNAGAR': 'BHADOHI',
   'BHADOHI(SANTRAVIDASNAGAR)': 'BHADOHI'
 };
+// Every district the app knows: the three zones, and the State-only ones.
+function allDistrictNames_() {
+  var out = STATE_EXTRA_DISTRICTS.slice();
+  for (var z in ZONE_DISTRICTS) out = out.concat(ZONE_DISTRICTS[z]);
+  return out;
+}
 function normDist_(d) {
   var k = (d || '').toString().trim().toUpperCase().replace(/\s+/g, '');
   return DISTRICT_ALIASES[k] || k;
@@ -4392,6 +4434,7 @@ function askAllMeetings_() {
   var xd = sheetRows_(POSTPONED_SHEET) || [];
   for (var k = 1; k < xd.length; k++) {
     var pid = (xd[k][0] || '').toString().trim(); if (!pid) continue;
+    if (pd.length > 1 && !(pid in emailOf)) continue;   // the plan was deleted later
     keep({ id:pid, status:'Postponed', ts:askTs_(xd[k][7]), district:(xd[k][1]||'').toString().trim(),
            officer:(xd[k][2]||'').toString().trim(), name:(xd[k][4]||'').toString().trim(),
            post:(xd[k][5]||'').toString().trim(), purpose:(xd[k][6]||'').toString().trim(),
@@ -5804,6 +5847,31 @@ function parseStart_(dateStr, timeStr) {
 }
 function durMin_(s){ s=(s||'').toString().toLowerCase(); var m=s.match(/(\d+)/); var n=m?parseInt(m[1],10):0; if(s.indexOf('hour')>=0||s.indexOf('hr')>=0) return (n||1)*60; if(s.indexOf('min')>=0) return n||30; return 60; }
 
+// The sync only ever added events, so a meeting not held or moved stayed on the
+// calendar as first planned. These keep the event in step. Best effort: a
+// calendar error never fails the save it follows.
+function calEventOf_(eventId) {
+  eventId = (eventId || '').toString().trim();
+  if (!eventId) return null;
+  try { return CalendarApp.getDefaultCalendar().getEventById(eventId); } catch (e) { return null; }
+}
+function calEventDrop_(eventId) {
+  var ev = calEventOf_(eventId);
+  if (!ev) return false;
+  try { ev.deleteEvent(); return true; } catch (e) { return false; }
+}
+function calEventMove_(eventId, dateVal, timeVal, durVal) {
+  var ev = calEventOf_(eventId);
+  if (!ev) return false;
+  try {
+    var start = parseStart_(fmtDateVal(dateVal), fmtTimeVal(timeVal));
+    if (!start) return false;
+    if (ev.isAllDayEvent()) ev.setAllDayDate(start);
+    else ev.setTime(start, new Date(start.getTime() + durMin_(durVal) * 60000));
+    return true;
+  } catch (e) { return false; }
+}
+
 // mode 'test' invites only the admin (review); 'live' invites the officer + stores the event id.
 function syncCalendarEvents(mode, limit) {
   mode = mode || 'test'; limit = limit || 20;
@@ -5816,7 +5884,8 @@ function syncCalendarEvents(mode, limit) {
   for (var i = 1; i < data.length && done < limit; i++) {
     if (!data[i][0]) continue;
     var status = (data[i][13]||'Planned').toString();
-    if (status !== 'Planned' && status !== 'Follow-up') continue;
+    // Postponed is still upcoming: one moved before its event was made gets one at the new date.
+    if (status !== 'Planned' && status !== 'Follow-up' && status !== 'Postponed') continue;
     if ((data[i][COL_CAL_EVENT-1]||'').toString().trim()) continue;   // already synced
     var timeStr = (data[i][6]||'').toString();
     var hasTime = /(\d{1,2}):(\d{2})/.test(timeStr);                  // no time -> all-day event, never a fake 10am
@@ -6460,12 +6529,17 @@ function getReportData() {
       }
     }
 
-    // 3. Postponed
+    // 3. Postponed. The tab is a history that nothing is ever removed from, so a
+    //    postponed plan that was later deleted is left out: District Reports
+    //    went on showing 13 pending after the cleanup of 24 Nov 2026.
+    var stillThere = {}, planRows = sheetRows_(MEETINGS_SHEET) || [];
+    for (var pI = 1; pI < planRows.length; pI++) stillThere[(planRows[pI][0] || '').toString().trim()] = 1;
     var xS = ss.getSheetByName(POSTPONED_SHEET);
     if (xS) {
       var xd = (sheetRows_(POSTPONED_SHEET) || []);
       for (var c = 1; c < xd.length; c++) {
         if (!xd[c][0]) continue;
+        if (planRows.length > 1 && !stillThere[xd[c][0].toString().trim()]) continue;
         meetings.push({
           meetingId:(xd[c][0]||'').toString(), district:(xd[c][1]||'').toString(),
           block: blk(xd[c][3]), employeeName:(xd[c][2]||'').toString(), post:'',
