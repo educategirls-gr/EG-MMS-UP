@@ -294,7 +294,7 @@
       /* Icon only, so the page name has room to be read rather than clipped. */
       .btn-refresh-txt { display: none; }
       select#rp-district-sel { min-width: 100%; }
-      select#rp-month-sel { min-width: 100%; }
+      select#rp-month-sel, select#rp-dept-sel { min-width: 100%; }
       .district-select-wrap { flex-direction: column; align-items: stretch; }
     }
 
@@ -354,6 +354,61 @@
       .cb-panel { inset: 0; width: auto; height: auto; max-height: none; border-radius: 0; }
     }
 
+    /* Drill-down from the Overview (4 Dec 2026): a number opens the meetings behind it */
+    .content-area [data-drill] { cursor: pointer; }
+    .content-area [data-drill]:focus-visible { outline: 2px solid var(--eg-orange); outline-offset: 2px; }
+    .content-area .rank-row[data-drill]:hover, .content-area .pu-row[data-drill]:hover,
+    .content-area .post-emp-row[data-drill]:hover, .content-area .post-card-head[data-drill]:hover { background: var(--eg-light); }
+    .content-area .mo-bar[data-drill]:hover > div { opacity: .8; }
+    .content-area .bc-stat[data-drill] { border-radius: 6px; padding: 2px 4px; margin: -2px -4px; }
+    .content-area .bc-stat[data-drill]:hover { background: var(--eg-light); }
+    .content-area .bc-stat[data-drill]:hover .bc-num { text-decoration: underline; }
+    .dd-note { font-size: 11.5px; color: #6B7280; margin-top: 3px; }
+    .dd-hint { font-size: 11.5px; color: #6B7280; margin: -2px 0 12px; }
+    .dd-ov { position: fixed; inset: 0; background: rgba(17,24,39,.45); z-index: 970; display: none; }
+    .dd-ov.open { display: block; }
+    .dd-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 920px; max-width: 100%; background: #F0F2F5;
+                z-index: 980; display: none; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.25); }
+    .dd-panel.open { display: flex; }
+    .dd-head { background: var(--eg-orange); color: #fff; padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; }
+    .dd-crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 13px; }
+    .dd-crumb { background: none; border: none; color: rgba(255,255,255,.85); font: inherit; cursor: pointer;
+                padding: 3px 6px; border-radius: 6px; text-decoration: underline; text-underline-offset: 2px; }
+    .dd-crumb:hover { background: rgba(255,255,255,.15); color: #fff; }
+    .dd-crumb.cur { color: #fff; font-weight: 800; text-decoration: none; cursor: default; }
+    .dd-crumb.cur:hover { background: none; }
+    .dd-sep { opacity: .6; }
+    .dd-x { background: none; border: none; color: #fff; font-size: 26px; cursor: pointer; line-height: 1; padding: 2px 8px; }
+    .dd-body { flex: 1; overflow-y: auto; padding: 16px; }
+    .dd-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+              background: #fff; border: 1px solid #E8EAF0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px;
+              font-size: 13px; color: #374151; }
+    .dd-n { font-size: 22px; font-weight: 900; color: var(--eg-orange); }
+    .dd-mix { color: #6B7280; }
+    .dd-report { background: var(--eg-orange); color: #fff; border: none; border-radius: 8px; padding: 8px 14px;
+                 font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .dd-report:hover { background: var(--eg-dark); }
+    .dd-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+    .dd-group { text-align: left; background: #fff; border: 1px solid #E8EAF0; border-left: 4px solid var(--eg-orange);
+                border-radius: 10px; padding: 9px 12px; cursor: pointer; font-family: inherit; }
+    .dd-group:hover { border-color: var(--eg-orange); background: var(--eg-light); }
+    .dd-gname { font-size: 12px; font-weight: 700; color: #1F2937; overflow-wrap: anywhere; }
+    .dd-gnum { font-size: 19px; font-weight: 900; color: var(--eg-orange); margin-top: 2px; }
+    .dd-gsub { font-size: 10.5px; color: #6B7280; }
+    .dd-m { background: #fff; border: 1px solid #E8EAF0; border-radius: 10px; padding: 10px 13px; margin-bottom: 8px; font-size: 12.5px; color: #374151; }
+    .dd-m-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .dd-m-date { font-weight: 800; color: #111827; margin-right: 2px; }
+    .dd-m-id { margin-left: auto; font-size: 10.5px; color: #9CA3AF; white-space: nowrap; }
+    .dd-m-who strong { color: #111827; }
+    .dd-m-dept { font-size: 10.5px; color: #1D4ED8; white-space: nowrap; }
+    .dd-m-sub { font-size: 11.5px; color: #6B7280; margin-top: 3px; }
+    .dd-m-links { margin-top: 6px; display: flex; gap: 14px; }
+    .dd-m-links a { color: #1D4ED8; font-weight: 700; text-decoration: none; font-size: 12px; }
+    .dd-more { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px dashed var(--eg-border); background: #fff;
+               color: var(--eg-orange); font: inherit; font-weight: 700; border-radius: 10px; cursor: pointer; }
+    .dd-empty { text-align: center; color: #9CA3AF; font-size: 13px; padding: 28px 0; }
+    @media (max-width: 960px) { .dd-body { padding: 12px; } .dd-groups { grid-template-columns: repeat(2, 1fr); } }
+
     /* Inside the dashboard: no sidebar and no bottom bar, and the top bar keeps
        only the date, the snapshot note and Refresh (the dashboard shows the title). */
     html.embed .sidebar, html.embed .mob-nav, html.embed .mob-version,
@@ -390,7 +445,7 @@
   </div>
   <div class="sidebar-footer">
     EG GR Meeting Management System, <span class="state-name"></span><br>Powered by Google Workspace
-    <br><span style="opacity:.7;">Version 1.49 &middot; 27 Dec 2026</span>
+    <br><span style="opacity:.7;">Version 1.50 &middot; 27 Dec 2026</span>
   </div>
 </div>
 
@@ -408,6 +463,7 @@
       <div class="tb-sub"   id="topbar-sub"><span class="state-name"></span>: organisation-wide meeting summary</div>
     </div>
     <div class="topbar-right">
+      <span id="scope-note" style="display:none;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,0.18);padding:5px 10px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;"></span>
       <span id="snap-note" style="display:none;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,0.18);padding:5px 10px;border-radius:20px;white-space:nowrap;"></span>
       <span class="tb-badge">📅 <span id="top-date"></span></span>
       <button class="btn-refresh" onclick="refreshData()">&#x21BA;<span class="btn-refresh-txt"> Refresh</span></button>
@@ -427,6 +483,7 @@
 
       <div id="ov-content" style="display:none;">
 
+        <div class="dd-hint">&#128073; Tap any number, bar or row to see the meetings behind it.</div>
         <!-- KPI Row 1: Core Metrics -->
         <div class="section-label">Core Metrics</div>
         <div class="kpi-grid" id="ov-kpi" style="margin-bottom:16px;"></div>
@@ -465,6 +522,12 @@
           </div>
         </div>
 
+        <!-- The same post sits in several departments, so this is the office-level view -->
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title">Meetings by Department<span class="card-title-line"></span></div>
+          <div id="ov-depts" style="overflow-x:auto;"></div>
+        </div>
+
         <div class="card">
           <div class="card-title">Recently Conducted Meetings<span class="card-title-line"></span></div>
           <div id="ov-recent" style="overflow-x:auto;"></div>
@@ -487,6 +550,9 @@
           <select id="rp-month-sel" class="rp-sel" onchange="applyReportFilters()">
             <option value="">All Months</option>
           </select>
+          <select id="rp-dept-sel" class="rp-sel" onchange="applyReportFilters()">
+            <option value="">All Departments</option>
+          </select>
           <div id="rp-sel-loading" style="display:none;color:#9CA3AF;font-size:13px;font-weight:600;">
             <span class="spinner" style="width:18px;height:18px;border-width:2px;vertical-align:middle;margin-right:6px;"></span>Loading…
           </div>
@@ -502,12 +568,19 @@
 
         <!-- District KPI row -->
         <div class="section-label" id="rp-dist-label"></div>
+        <div class="dd-hint">&#128073; Tap any number to see the meetings behind it.</div>
         <div id="rp-kpi" class="kpi-grid" style="margin-bottom:18px;"></div>
 
         <!-- Block-wise breakdown (shown when a district is selected, all blocks) -->
         <div class="card" id="rp-byblock-card" style="margin-bottom:18px;display:none;">
-          <div class="card-title">Block-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(click a block to drill down)</span><span class="card-title-line"></span></div>
+          <div class="card-title">Block-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(tap a block to filter the page, or a number to see its meetings)</span><span class="card-title-line"></span></div>
           <div id="rp-byblock" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
+        </div>
+
+        <!-- Department-wise breakdown: every meeting in the selection, by the official's department -->
+        <div class="card" id="rp-bydept-card" style="margin-bottom:18px;display:none;">
+          <div class="card-title">Department-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(tap a department to filter the page, or a number to see its meetings)</span><span class="card-title-line"></span></div>
+          <div id="rp-bydept" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
         </div>
 
         <!-- Post-wise breakdown -->
@@ -554,6 +627,7 @@
       <div id="pf-kpi" class="kpi-grid" style="margin-bottom:18px;"></div>
 
       <div class="section-label" id="pf-label"></div>
+      <div class="dd-hint">&#128073; Tap any number or row to see the meetings behind it.</div>
 
       <!-- By Designation summary (designation → meetings) - click a row for details -->
       <div class="card" style="margin-bottom:18px;">
@@ -592,6 +666,9 @@
           <select id="rel-block" onchange="renderRelations()">
             <option value="">All Blocks</option>
           </select>
+          <select id="rel-dept" onchange="renderRelations()">
+            <option value="">All Departments</option>
+          </select>
           <select id="rel-status" onchange="renderRelations()">
             <option value="">All Offices</option>
             <option value="cold">Gone quiet only</option>
@@ -603,6 +680,7 @@
         </div>
         <div style="font-size:12px;color:#9CA3AF;margin-top:10px;">
           Tracked by office rather than by person, since officials get transferred. Reads the full meeting history.
+          <br>&#128073; Tap any number or office to see the meetings behind it.
         </div>
       </div>
 
@@ -630,10 +708,17 @@
 
     </div>
 
-    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.49 &middot; 27 Dec 2026</div>
+    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.50 &middot; 27 Dec 2026</div>
 
   </div><!-- /content-area -->
 </div><!-- /main-content -->
+
+<!-- Drill-down from the Overview: the meetings behind a number (see ddOpen) -->
+<div id="dd-ov" class="dd-ov"></div>
+<div id="dd-panel" class="dd-panel" role="dialog" aria-modal="true" aria-label="The meetings behind this number">
+  <div class="dd-head"><div id="dd-crumbs" class="dd-crumbs"></div><button type="button" class="dd-x" id="dd-x" aria-label="Close">&times;</button></div>
+  <div id="dd-body" class="dd-body"></div>
+</div>
 
 <script>
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbw2JJ5xmZ-zLUolbZJb7eApczsZjsXwzVY6uXpAYO-7h8j9CyNF9y5Upgxji8rD2oJb/exec';
@@ -667,7 +752,7 @@
   function dsOne(id)   { var p = dsGet(id); return p.length === 1 ? p[0] : ''; }
   function dsLabel(id) {
     var p = dsGet(id);
-    return p.length === 0 ? 'All Districts' : (p.length === 1 ? p[0] : p.length + ' districts');
+    return p.length === 0 ? (SCOPED ? MY_SCOPE : 'All Districts') : (p.length === 1 ? p[0] : p.length + ' districts');
   }
   function dsRender(id, values, onChange) {
     var box = document.getElementById(id);
@@ -749,7 +834,19 @@
   // fallback is there.
   var _usingSnap = false, _snapAt = '';
   function snapFetch(snapFile, liveUrl, onOk, onErr) {
-    fetchJSON(liveUrl, onOk, function(liveErr) {
+    fetchJSON(liveUrl, function(live) {
+      // The copy is the whole state, so it is never shown in place of an answer
+      // cut to one person's area: they get the reason instead.
+      if (SCOPED && (!live || live.success === false)) {
+        (onErr || function(){})(new Error(live && live.message === 'AUTH_REQUIRED'
+          ? 'Your sign-in has run out. Please log out and sign in again.'
+          : 'Server busy - please tap Refresh in a moment.'));
+        return;
+      }
+      takeScope(live);
+      onOk(live);
+    }, function(liveErr) {
+      if (SCOPED) { (onErr || function(){})(liveErr); return; }
       fetch(snapFile, { cache: 'no-store' })
         .then(function(r){ if (!r.ok) throw new Error('no copy'); return r.json(); })
         .then(function(j){
@@ -776,7 +873,45 @@
   // one happens to exist (harmless; these endpoints are public).
   var TOKEN = '';
   try { TOKEN = sessionStorage.getItem('eg_grm_token') || ''; } catch(e) {}
-  function withTok(url) { return TOKEN ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(TOKEN) : url; }
+
+  // Inside the app (embed) the data is cut to the signed-in person's
+  // districts: their own and any additional ones, a Zone lead's zone, or the
+  // whole state for State. The server does the cutting from the token (viewScope_ in 19_Analytics.gs);
+  // this page only asks. On its own the portal still shows everything.
+  var VIEW_SESSION = null;
+  if (document.documentElement.classList.contains('embed')) {
+    try { VIEW_SESSION = JSON.parse(localStorage.getItem('eg_grm_session') || sessionStorage.getItem('eg_grm_session') || 'null'); } catch(e) {}
+  }
+  var SCOPED = !!(VIEW_SESSION && VIEW_SESSION.token && VIEW_SESSION.role !== 'State');
+  // A block officer sees their own block(s) only, a District
+  // lead every block of their districts.
+  var SCOPE_BLOCKS = (SCOPED && VIEW_SESSION.role === 'Field')
+    ? String(VIEW_SESSION.block || '').split(',').map(function(b) { return b.trim(); }).filter(Boolean) : [];
+  var MY_SCOPE = SCOPE_BLOCKS.length ? (SCOPE_BLOCKS.length > 1 ? 'My Blocks' : 'My Block')
+               : (SCOPED && VIEW_SESSION.role === 'Zone' ? 'My Zone' : 'My Districts');
+  // Staff with several blocks: the sign-in names one, the server's answer names
+  // all of them (and their districts), so the label follows the answer.
+  function takeScope(res) {
+    if (!SCOPED || !res || !res.scopeBlocks || !res.scopeBlocks.length) return;
+    SCOPE_BLOCKS = res.scopeBlocks;
+    MY_SCOPE = SCOPE_BLOCKS.length > 1 ? 'My Blocks' : 'My Block';
+    paintScope(res.scope);
+  }
+  function paintScope(districts) {
+    var el = document.getElementById('scope-note');
+    if (!el || !SCOPED) return;
+    var ds = districts || ((VIEW_SESSION.districts && VIEW_SESSION.districts.length) ? VIEW_SESSION.districts : [VIEW_SESSION.district]);
+    if (VIEW_SESSION.role === 'Zone') ds = [VIEW_SESSION.zone];
+    ds = ds.filter(Boolean).join(', ');
+    el.textContent = '📍 ' + (SCOPE_BLOCKS.length ? SCOPE_BLOCKS.join(', ') + ' (' + ds + ')' : ds);
+    el.title = SCOPE_BLOCKS.length ? 'Showing your own blocks only' : (VIEW_SESSION.role === 'Zone' ? 'Showing your zone only' : 'Showing your districts only');
+    el.style.display = 'inline-block';
+  }
+  function withTok(url) {
+    var t = SCOPED ? VIEW_SESSION.token : TOKEN;
+    if (t) url += (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(t);
+    return SCOPED ? url + '&scoped=1' : url;
+  }
   function checkAuth(res) { return true; }
 
   document.getElementById('top-date').textContent =
@@ -875,13 +1010,13 @@
 
     // ─ KPI Row 1 ─
     var kpis = [
-      { n: t.total||0,     l:'Total Planned',  c:'#1D4ED8', chip:'All Districts',    chipC:'#1E40AF', chipBg:'#DBEAFE' },
-      { n: t.conducted||0, l:'Conducted',       c:'#065F46', chip:'Completed',        chipC:'#065F46', chipBg:'#A7F3D0' },
-      { n: pending,        l:'Pending',         c:'#92400E', chip:'Planned + Delayed', chipC:'#92400E', chipBg:'#FDE68A' },
-      { n: t.cancelled||0, l:'Cancelled',       c:'#991B1B', chip:'Need Follow-up',   chipC:'#991B1B', chipBg:'#FECACA' }
+      { dd:'all',       n: t.total||0,     l:'Total Planned',  c:'#1D4ED8', chip:(SCOPED ? MY_SCOPE : 'All Districts'), chipC:'#1E40AF', chipBg:'#DBEAFE' },
+      { dd:'conducted', n: t.conducted||0, l:'Conducted',       c:'#065F46', chip:'Completed',        chipC:'#065F46', chipBg:'#A7F3D0' },
+      { dd:'pending',   n: pending,        l:'Pending',         c:'#92400E', chip:'Planned + Delayed', chipC:'#92400E', chipBg:'#FDE68A' },
+      { dd:'cancelled', n: t.cancelled||0, l:'Cancelled',       c:'#991B1B', chip:'Need Follow-up',   chipC:'#991B1B', chipBg:'#FECACA' }
     ];
     document.getElementById('ov-kpi').innerHTML = kpis.map(function(k) {
-      return '<div class="kpi-card" style="border-top:4px solid '+k.c+';">' +
+      return '<div class="kpi-card" ' + ddAttr(k.dd) + ' style="border-top:4px solid '+k.c+';">' +
              '<div class="kpi-num" style="color:'+k.c+';">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div>' +
              '<span class="kpi-chip" style="background:'+k.chipBg+';color:'+k.chipC+';">'+k.chip+'</span>' +
@@ -898,13 +1033,13 @@
     var topStkPost = d.topStakeholderPost || '-';
 
     var insights = [
-      { iconC:'#8B1212', val: pct + '%', lbl:'Success Rate',   sub: t.conducted+' of '+t.total+' meetings done' },
-      { iconC:'#1D4ED8', val: activeEmp,  lbl:'Active Staff',   sub:'Employees who conducted meetings'           },
-      { iconC:'#065F46', val: dtfSess,    lbl:'Group Sessions', sub:'DTF / Training sessions held'               },
-      { iconC:'#7C3AED', val: momReady,   lbl:'MoM Prepared',  sub:'Meetings with documented MoM'               }
+      { dd:'all',   iconC:'#8B1212', val: pct + '%', lbl:'Success Rate',   sub: t.conducted+' of '+t.total+' meetings done' },
+      { dd:'staff', iconC:'#1D4ED8', val: activeEmp,  lbl:'Active Staff',   sub:'Employees who conducted meetings'           },
+      { dd:'group', iconC:'#065F46', val: dtfSess,    lbl:'Group Sessions', sub:'DTF / Training sessions held'               },
+      { dd:'mom',   iconC:'#7C3AED', val: momReady,   lbl:'MoM Prepared',  sub:'Meetings with documented MoM'               }
     ];
     document.getElementById('ov-insights').innerHTML = insights.map(function(ins) {
-      return '<div class="insight-card">' +
+      return '<div class="insight-card" ' + ddAttr(ins.dd) + '>' +
              '<div style="width:4px;border-radius:4px;background:'+ins.iconC+';align-self:stretch;flex-shrink:0;"></div>' +
              '<div class="insight-body" style="padding-left:4px;">' +
              '<div class="i-val" style="color:'+ins.iconC+';">'+ins.val+'</div>' +
@@ -928,7 +1063,7 @@
         var bars = mt.map(function(m) {
           var running = (m.month === thisMonthKey);
           var h = Math.max(5, Math.round((m.count / peak) * 120));
-          return '<div style="flex:1 1 0;min-width:52px;display:flex;flex-direction:column;align-items:center;">' +
+          return '<div class="mo-bar" ' + ddAttr('month', m.month) + ' style="flex:1 1 0;min-width:52px;display:flex;flex-direction:column;align-items:center;">' +
             '<div style="font-size:14px;font-weight:800;color:#111827;margin-bottom:6px;">' + m.count + '</div>' +
             '<div style="width:100%;max-width:56px;height:120px;display:flex;align-items:flex-end;">' +
               '<div style="width:100%;height:' + h + 'px;background:' + (running ? '#C98A8A' : EG) + ';border-radius:4px 4px 0 0;"></div>' +
@@ -975,7 +1110,7 @@
       var right = di.total === 0
         ? '<div class="rank-pct" style="color:#9CA3AF;font-style:italic;">No meeting</div>'
         : '<div class="rank-count">'+di.conducted+'</div><div class="rank-pct" style="color:'+col+';">'+p+'% rate</div>';
-      return '<div class="rank-row">' +
+      return '<div class="rank-row" ' + ddAttr('district', di.name) + '>' +
              '<div class="rank-num" style="background:' + (i<3?['#FEF9C3','#F3F4F6','#FFEDD5'][i]:'#F3F4F6') +
              ';color:#374151;">' + (i<3 ? medals[i] : (i+1)) + '</div>' +
              '<div style="flex:1;min-width:0;">' +
@@ -990,20 +1125,40 @@
     var maxP  = purps.reduce(function(m,x){ return Math.max(m,x.count||0); },1);
     var purpColors = ['#8B1212','#B91C1C','#10B981','#3B82F6','#8B5CF6','#EC4899','#14B8A6','#F97316'];
     document.getElementById('ov-purposes').innerHTML = purps.map(function(pu,i) {
-      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F3F4F6;">' +
+      return '<div class="pu-row" ' + ddAttr('purpose', pu.name) + ' style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F3F4F6;">' +
              '<div style="font-size:13px;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+esc(pu.name)+'">'+esc(pu.name)+'</div>' +
              '<div style="font-size:15px;font-weight:800;color:'+EG+';flex-shrink:0;">'+pu.count+'</div></div>';
     }).join('') || '<div style="color:#9CA3AF;font-size:13px;">No data</div>';
 
+    // ─ Department table: planned and conducted per department ─
+    var depts = d.byDepartment || [];
+    var deptBox = document.getElementById('ov-depts');
+    if (deptBox) {
+      var maxDc = depts.reduce(function(m,x){ return Math.max(m, x.conducted||0); }, 1);
+      deptBox.innerHTML = (depts.length === 0
+        ? '<div style="color:#9CA3AF;font-size:13px;padding:12px 0;">No meeting has a department yet</div>'
+        : '<table class="rep-table"><thead><tr><th>Department</th><th style="text-align:right;">Meetings</th>' +
+          '<th style="text-align:right;">Conducted</th><th style="width:34%;"></th></tr></thead><tbody>' +
+          depts.map(function(x) {
+            return '<tr ' + ddAttr('dept', x.name) + '><td><strong>'+esc(x.name)+'</strong></td>' +
+                   '<td style="text-align:right;color:#6B7280;">'+x.total+'</td>' +
+                   '<td style="text-align:right;font-weight:800;color:#065F46;">'+x.conducted+'</td>' +
+                   '<td><div class="prog-wrap"><div class="prog-fill" style="width:'+Math.round((x.conducted/maxDc)*100)+'%;background:'+EG+';"></div></div></td></tr>';
+          }).join('') + '</tbody></table>') +
+        (d.deptNotRecorded ? '<div style="font-size:11px;color:#9CA3AF;margin-top:8px;">' + d.deptNotRecorded +
+          ' meeting' + (d.deptNotRecorded === 1 ? ' was' : 's were') + ' planned before the department was asked and ' +
+          (d.deptNotRecorded === 1 ? 'is' : 'are') + ' not counted here.</div>' : '');
+    }
+
     // ─ Types as chips with bars ─
     var types  = d.byType || [];
     var maxT   = types.reduce(function(m,x){ return Math.max(m,x.count||0); },1);
-    var tIco   = {'One-on-One':'👤','Group Meeting':'👥','Joint Visit':'🤝','Dept. Review':'📋','Field Visit':'🌾'};
-    var tColor = {'One-on-One':'#8B1212','Group Meeting':'#3B82F6','Joint Visit':'#10B981','Dept. Review':'#8B5CF6','Field Visit':'#14B8A6'};
+    var tIco   = {'One-on-One':'👤','Group/Joint Meeting':'👥','Field Visit':'🌾'};
+    var tColor = {'One-on-One':'#8B1212','Group/Joint Meeting':'#3B82F6','Field Visit':'#14B8A6'};
     document.getElementById('ov-types').innerHTML = types.map(function(tp) {
       var p = Math.round((tp.count/maxT)*100);
       var c = tColor[tp.name] || '#6B7280';
-      return '<div style="flex:1;min-width:150px;background:#FAFAFA;border:1px solid #E8EAF0;border-radius:12px;padding:14px 16px;">' +
+      return '<div ' + ddAttr('type', tp.name) + ' style="flex:1;min-width:150px;background:#FAFAFA;border:1px solid #E8EAF0;border-radius:12px;padding:14px 16px;">' +
              '<div style="font-size:26px;margin-bottom:7px;">'+(tIco[tp.name]||'📌')+'</div>' +
              '<div style="font-size:13.5px;font-weight:800;color:#111;">'+(tp.count)+'</div>' +
              '<div style="font-size:11px;font-weight:600;color:#6B7280;margin-top:2px;">'+tp.name+'</div>' +
@@ -1022,7 +1177,8 @@
           return '<tr><td style="white-space:nowrap;font-size:11.5px;font-weight:600;">'+esc(r.conductDate)+'</td>' +
                  '<td><span style="font-weight:600;">'+esc(distLabel(r.district))+'</span></td>' +
                  '<td><strong>'+esc(r.stakeholderName)+'</strong></td>' +
-                 '<td style="font-size:11px;color:#6B7280;">'+esc(r.stakeholderPost)+'</td>' +
+                 '<td style="font-size:11px;color:#6B7280;">'+esc(r.stakeholderPost)+
+                   (r.department ? '<br><span style="font-size:10px;color:#1D4ED8;">'+esc(r.department)+'</span>' : '')+'</td>' +
                  '<td>'+esc(r.employeeName)+'</td>' +
                  '<td style="font-size:11px;color:#6B7280;">'+esc(r.post)+'</td>' +
                  '<td>'+esc(r.purpose)+'</td>' +
@@ -1041,11 +1197,13 @@
   var OUTCOME_LABEL = {
     Commitment:'Commitment obtained', Information:'Information received',
     Permission:'Permission granted',  Courtesy:'Courtesy visit',
-    Awaiting:'Awaiting response',     Nothing:'Nothing concrete yet'
+    Awaiting:'Awaiting response',     Nothing:'Nothing concrete yet',
+    Other:'Other'
   };
   var OUTCOME_COLOR = {
     Commitment:'#065F46', Information:'#1D4ED8', Permission:'#0F766E',
-    Courtesy:'#92400E',   Awaiting:'#9a5b0e',    Nothing:'#6B7280'
+    Courtesy:'#92400E',   Awaiting:'#9a5b0e',    Nothing:'#6B7280',
+    Other:'#7C3AED'
   };
   function renderOutcomes(boxId, pick) {
     var box = document.getElementById(boxId || 'ov-outcomes');
@@ -1133,14 +1291,292 @@
         }).join('') + '</tbody></table></div>';
     }
   }
+  // The meeting list, read once for whoever needs it first (outcomes, a drill-down).
+  var _mtWait = [];
+  function ensureMeetings(cb) {
+    if (_allMeetings) { cb(true); return; }
+    _mtWait.push(cb);
+    if (_mtWait.length > 1) return;          // already being read
+    function done(ok) { var w = _mtWait; _mtWait = []; w.forEach(function(f) { f(ok); }); }
+    snapFetch('data/report.json', withTok(GAS_URL + '?action=getReportData'),
+      function(res){ _allMeetings = (res && res.meetings) ? res.meetings : []; done(true); },
+      function(){ done(false); });
+  }
   function ensureOutcomes() {
     if (_allMeetings) { renderOutcomes(); return; }
     renderOutcomes();                       // shows the loading line
-    snapFetch('data/report.json', withTok(GAS_URL + '?action=getReportData'),
-      function(res){ _allMeetings = (res && res.meetings) ? res.meetings : []; renderOutcomes('ov-outcomes'); },
-      function(){ var b = document.getElementById('ov-outcomes');
-                  if (b) b.innerHTML = '<div style="color:#9CA3AF;font-size:13px;padding:12px 0;">Could not load outcome data</div>'; });
+    ensureMeetings(function(ok) {
+      if (ok) { renderOutcomes('ov-outcomes'); return; }
+      var b = document.getElementById('ov-outcomes');
+      if (b) b.innerHTML = '<div style="color:#9CA3AF;font-size:13px;padding:12px 0;">Could not load outcome data</div>';
+    });
   }
+
+  // ── Drill-down from the Overview (4 Dec 2026) ─────────────────
+  // Asked for by the team: a number on the summary should open what is behind
+  // it. Every card, bar and row on the Overview now opens the meetings it
+  // counts, then district by district and block by block, with a trail at the
+  // top to step back, and a link to that district's full report. It reads the
+  // same meeting list as District Reports (_allMeetings), cut to the viewer's
+  // area inside the app like everything else here; the count shown is the
+  // count of the list itself.
+  /* DRILL LOGIC START */
+  var DD_TYPE_ALIAS = { 'group meeting':'Group/Joint Meeting', 'joint visit':'Group/Joint Meeting', 'dept. review':'Group/Joint Meeting' };
+  function ddType(t) { t = String(t == null ? '' : t).trim(); return DD_TYPE_ALIAS[t.toLowerCase()] || t; }
+  function ddUp(s) { return String(s == null ? '' : s).trim().toUpperCase(); }
+  function ddDone(m) { return m.status === 'Conducted'; }
+  function ddPending(m) { return m.status === 'Planned' || m.status === 'Follow-up' || m.status === 'Postponed'; }
+  // Blocks as District Reports counts them (the officer's block), so a block
+  // here and the same block there show the same meetings.
+  var DD_NONE = { block:'No block (district level)', officer:'Not recorded', post:'Not recorded' };
+  var DD_DIM = {
+    district: { label:'district',    key:function(m) { return distLabel(m.district); } },
+    block:    { label:'block',       key:function(m) { return ddUp(m.block) || DD_NONE.block; } },
+    officer:  { label:'officer',     key:function(m) { return String(m.employeeName || '').trim() || DD_NONE.officer; } },
+    post:     { label:'designation', key:function(m) { return String(m.post || '').trim() || DD_NONE.post; } },
+    office:   { label:'office',      key:function(m) { return relOfficeLabel(m); } }
+  };
+  // A page's own list as a test: the meetings it has on screen, by id.
+  function ddFromList(list) {
+    var ids = {};
+    (list || []).forEach(function(m) { ids[String(m.meetingId || '').trim()] = 1; });
+    return function(m) { return !!ids[String(m.meetingId || '').trim()]; };
+  }
+  // What each number on the Overview counts (as getDashboardStats does), and
+  // the order it opens up in.
+  function ddDef(kind, val) {
+    var v = String(val == null ? '' : val).trim();
+    var D = {
+      all:       { title:'All meetings',   test:function() { return true; } },
+      conducted: { title:'Conducted',      test:ddDone },
+      pending:   { title:'Pending',        test:ddPending },
+      cancelled: { title:'Cancelled',      test:function(m) { return m.status === 'Cancelled'; } },
+      staff:     { title:'Active staff',   test:ddDone, levels:['officer'] },
+      group:     { title:'Group sessions', test:function(m) { return ddDone(m) && /group/i.test(ddType(m.meetingType)); } },
+      mom:       { title:'MoM prepared',   test:function(m) { return ddDone(m) && !!String(m.momUrl || '').trim(); } },
+      month:     { title:'Conducted in ' + v, test:function(m) { return ddDone(m) && monthKey(m.conductDate || m.date) === v; }, report:{ month:v } },
+      district:  { title:distLabel(v),     test:function(m) { return ddUp(m.district) === ddUp(v); }, levels:['block'], district:v },
+      purpose:   { title:v,                test:function(m) { return String(m.purpose || '').trim() === v; } },
+      dept:      { title:v,                test:function(m) { return String(m.department || '').trim() === v; }, report:{ dept:v } },
+      type:      { title:v,                test:function(m) { return ddType(m.meetingType) === v; } }
+    }[kind];
+    if (!D) return null;
+    if (!D.levels) D.levels = ['district', 'block'];
+    return D;
+  }
+  function ddRows(st, all) {
+    return (all || []).filter(function(m) {
+      if (!st.def.test(m)) return false;
+      for (var i = 0; i < st.path.length; i++) {
+        if (DD_DIM[st.path[i].dim].key(m) !== st.path[i].val) return false;
+      }
+      return true;
+    });
+  }
+  function ddGroups(dim, rows) {
+    var by = {}, out = [];
+    rows.forEach(function(m) {
+      var k = DD_DIM[dim].key(m);
+      if (!by[k]) { by[k] = { name:k, n:0, done:0, none:k === DD_NONE[dim] }; out.push(by[k]); }
+      by[k].n++;
+      if (ddDone(m)) by[k].done++;
+    });
+    // largest first; the ones with no block or officer recorded last
+    return out.sort(function(a, b) { return (a.none - b.none) || b.n - a.n || a.name.localeCompare(b.name); });
+  }
+  // The next way to open the list up: the first level not used yet that splits
+  // it in two or more. A level with one group would only add a step, so it is
+  // passed over (a block officer's list goes straight to the meetings).
+  function ddNext(st, rows) {
+    var used = {};
+    st.path.forEach(function(p) { used[p.dim] = 1; });
+    for (var i = 0; i < st.def.levels.length; i++) {
+      var dim = st.def.levels[i];
+      if (used[dim]) continue;
+      var g = ddGroups(dim, rows);
+      if (g.length > 1) return { dim:dim, groups:g };
+    }
+    return null;
+  }
+  // The one district a list is about, if it is about exactly one (for the link to its report).
+  function ddOneDistrict(st, rows) {
+    if (st.def.district) return st.def.district;
+    var first = null, same = true;
+    rows.forEach(function(m) {
+      var k = ddUp(m.district);
+      if (first === null) first = k; else if (k !== first) same = false;
+    });
+    return (same && first) ? String(rows[0].district).trim() : '';
+  }
+  function ddByDate(a, b) { return dateVal(b.conductDate || b.date) - dateVal(a.conductDate || a.date); }
+  /* DRILL LOGIC END */
+
+  function ddAttr(kind, val) {
+    return 'data-drill="' + kind + '"' + (val == null ? '' : ' data-val="' + esc(val) + '"') +
+           ' tabindex="0" role="button" title="See the meetings behind this"';
+  }
+  var _dd = null, DD_PAGE = 40;
+  // The other pages build their own list for a number when it is tapped:
+  // ddRef keeps the builder and gives the attributes that point to it. Each
+  // page clears its own when it draws again.
+  var _ddRefs = { rp:[], pf:[], rel:[] };
+  function ddRef(ns, make) {
+    _ddRefs[ns].push(make);
+    return 'data-drill="ref" data-val="' + ns + ':' + (_ddRefs[ns].length - 1) + '" tabindex="0" role="button" title="See the meetings behind this"';
+  }
+  function ddOpen(kind, val) {
+    if (kind === 'ref') {
+      var r = String(val || '').split(':'), make = (_ddRefs[r[0]] || [])[+r[1]];
+      if (make) ddOpenDef(make());
+      return;
+    }
+    ddOpenDef(ddDef(kind, val));
+  }
+  function ddOpenDef(def) {
+    if (!def) return;
+    _dd = { def:def, path:[], shown:DD_PAGE, failed:false };
+    document.getElementById('dd-ov').classList.add('open');
+    document.getElementById('dd-panel').classList.add('open');
+    ddRender();
+    if (!_allMeetings) ensureMeetings(function(ok) { if (!_dd) return; _dd.failed = !ok; ddRender(); });
+    try { document.getElementById('dd-x').focus(); } catch (e) {}
+  }
+  function ddClose() {
+    _dd = null;
+    document.getElementById('dd-ov').classList.remove('open');
+    document.getElementById('dd-panel').classList.remove('open');
+  }
+  function ddTop() { document.getElementById('dd-body').scrollTop = 0; }
+  function ddCard(m) {
+    var links = [];
+    if (m.momUrl)   links.push('<a href="' + esc(m.momUrl) + '" target="_blank" rel="noopener">MoM</a>');
+    if (m.photoUrl) links.push('<a href="' + esc(m.photoUrl) + '" target="_blank" rel="noopener">Photos</a>');
+    if (m.govtMom)  links.push('<a href="' + esc(String(m.govtMom).split(/\s*,\s*/)[0]) + '" target="_blank" rel="noopener">Govt MoM</a>');
+    var blk = ddUp(m.block);
+    var badge = ddDone(m) ? 'badge-c' : (m.status === 'Cancelled' ? 'badge-x' : 'badge-p');
+    return '<div class="dd-m">' +
+      '<div class="dd-m-top"><span class="dd-m-date">' + esc(m.conductDate || m.date || '-') + '</span>' +
+        '<span class="' + badge + '">' + esc(m.status || '-') + '</span>' +
+        (m.meetingType ? '<span class="badge-type">' + esc(ddType(m.meetingType)) + '</span>' : '') +
+        '<span class="dd-m-id">' + esc(m.meetingId) + '</span></div>' +
+      '<div class="dd-m-who"><strong>' + esc(m.stakeholderName || '-') + '</strong>' +
+        (m.stakeholderPost ? ' &middot; ' + esc(m.stakeholderPost) : '') +
+        (m.department ? ' &middot; <span class="dd-m-dept">' + esc(m.department) + '</span>' : '') + '</div>' +
+      '<div class="dd-m-sub">' + esc(m.employeeName || '-') + ' &middot; ' + esc(distLabel(m.district)) + (blk ? ', ' + esc(blk) : '') +
+        (m.purpose ? ' &middot; ' + esc(m.purpose) : '') + '</div>' +
+      (links.length ? '<div class="dd-m-links">' + links.join('') + '</div>' : '') +
+    '</div>';
+  }
+  function ddRender() {
+    var st = _dd;
+    if (!st) return;
+    var trail = [st.def.title].concat(st.path.map(function(p) { return p.val; }));
+    var c = '<button type="button" class="dd-crumb" data-dd-go="-1">' + esc(st.def.from || 'Overview') + '</button>';
+    trail.forEach(function(t, i) {
+      c += '<span class="dd-sep">&rsaquo;</span>' + (i === trail.length - 1
+        ? '<span class="dd-crumb cur">' + esc(t) + '</span>'
+        : '<button type="button" class="dd-crumb" data-dd-go="' + i + '">' + esc(t) + '</button>');
+    });
+    document.getElementById('dd-crumbs').innerHTML = c;
+    var body = document.getElementById('dd-body');
+    if (!_allMeetings) {
+      body.innerHTML = '<div class="dd-empty">' + (st.failed ? 'Could not load the meetings. Tap Refresh and try again.' : 'Loading the meetings&hellip;') + '</div>';
+      return;
+    }
+    var rows = ddRows(st, _allMeetings).sort(ddByDate);
+    var done = 0, pend = 0, canc = 0;
+    rows.forEach(function(m) { if (ddDone(m)) done++; else if (ddPending(m)) pend++; else if (m.status === 'Cancelled') canc++; });
+    var mix = [];
+    if (done) mix.push(done + ' conducted');
+    if (pend) mix.push(pend + ' pending');
+    if (canc) mix.push(canc + ' cancelled');
+    var dist = st.def.noReport ? '' : ddOneDistrict(st, rows);
+    var h = '<div class="dd-sum"><div><span class="dd-n">' + rows.length + '</span> meeting' + (rows.length === 1 ? '' : 's') +
+            (mix.length > 1 ? ' <span class="dd-mix">(' + mix.join(', ') + ')</span>' : '') +
+            (st.def.note ? '<div class="dd-note">' + esc(st.def.note) + '</div>' : '') + '</div>' +
+            (dist ? '<button type="button" class="dd-report" data-dd-report="' + esc(dist) + '">Open ' + esc(distLabel(dist)) + ' district report &rsaquo;</button>' : '') +
+            '</div>';
+    if (!rows.length) { body.innerHTML = h + '<div class="dd-empty">No meeting here yet.</div>'; return; }
+    var nx = ddNext(st, rows);
+    if (nx) {
+      h += '<div class="section-label">By ' + DD_DIM[nx.dim].label + ' &middot; tap one to open it</div><div class="dd-groups">' +
+        nx.groups.map(function(g) {
+          return '<button type="button" class="dd-group" data-dd-dim="' + nx.dim + '" data-dd-val="' + esc(g.name) + '">' +
+                 '<div class="dd-gname">' + esc(g.name) + '</div><div class="dd-gnum">' + g.n + '</div>' +
+                 (g.done !== g.n ? '<div class="dd-gsub">' + g.done + ' conducted</div>' : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    h += '<div class="section-label" style="margin-top:16px;">Meetings, latest first</div>' + rows.slice(0, st.shown).map(ddCard).join('');
+    if (rows.length > st.shown) {
+      h += '<button type="button" class="dd-more" data-dd-more="1">Show ' + Math.min(DD_PAGE, rows.length - st.shown) +
+           ' more (' + (rows.length - st.shown) + ' left)</button>';
+    }
+    body.innerHTML = h;
+  }
+  // The district's full report, on the same filters where District Reports has them.
+  function ddGoReport(dist) {
+    var want = ddUp(dist), pick = dist, extra = (_dd && _dd.def.report) || {}, blk = '';
+    (_dd ? _dd.path : []).forEach(function(p) { if (p.dim === 'block' && p.val !== DD_NONE.block) blk = p.val; });
+    allDistrictList().forEach(function(x) { if (ddUp(x) === want) pick = x; });
+    _dsPick['rp-district-sel'] = {};
+    _dsPick['rp-district-sel'][pick] = true;
+    ['rp-block-sel', 'rp-month-sel', 'rp-dept-sel'].forEach(function(id) { document.getElementById(id).value = ''; });
+    if (_allMeetings) {
+      populateReportBlocks();
+      var bs = document.getElementById('rp-block-sel');
+      if (blk) Array.prototype.forEach.call(bs.options, function(o) { if (o.value && ddUp(o.value) === blk) bs.value = o.value; });
+      populateReportMonths();
+      if (extra.month) document.getElementById('rp-month-sel').value = extra.month;
+      if (extra.dept)  document.getElementById('rp-dept-sel').value = extra.dept;
+    }
+    ddClose();
+    var app = null;
+    try { if (window.parent !== window && typeof window.parent.showAnalytics === 'function') app = window.parent; } catch (e) {}
+    if (app) app.showAnalytics('reports'); else showView('reports');
+    try { document.querySelector('.content-area').scrollTop = 0; } catch (e) {}
+  }
+  (function() {
+    var area = document.querySelector('.content-area');
+    function hit(e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-drill]') : null;
+      if (!t || (e.target.closest && e.target.closest('a'))) return null;
+      return t;
+    }
+    // Capture phase: a number inside a block or department card opens its
+    // meetings, and the card's own click (filter the page) does not also run.
+    area.addEventListener('click', function(e) {
+      var t = hit(e);
+      if (!t) return;
+      e.stopPropagation();
+      ddOpen(t.getAttribute('data-drill'), t.getAttribute('data-val'));
+    }, true);
+    area.addEventListener('keydown', function(e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = hit(e);
+      if (!t) return;
+      e.preventDefault(); e.stopPropagation();
+      ddOpen(t.getAttribute('data-drill'), t.getAttribute('data-val'));
+    }, true);
+    document.getElementById('dd-ov').addEventListener('click', ddClose);
+    document.getElementById('dd-x').addEventListener('click', ddClose);
+    document.getElementById('dd-panel').addEventListener('click', function(e) {
+      if (!_dd || !e.target.closest) return;
+      var b = e.target.closest('[data-dd-go],[data-dd-dim],[data-dd-more],[data-dd-report]');
+      if (!b) return;
+      if (b.hasAttribute('data-dd-go')) {
+        var lv = parseInt(b.getAttribute('data-dd-go'), 10);
+        if (lv < 0) { ddClose(); return; }
+        _dd.path = _dd.path.slice(0, lv); _dd.shown = DD_PAGE; ddRender(); ddTop();
+      } else if (b.hasAttribute('data-dd-dim')) {
+        _dd.path.push({ dim:b.getAttribute('data-dd-dim'), val:b.getAttribute('data-dd-val') }); _dd.shown = DD_PAGE; ddRender(); ddTop();
+      } else if (b.hasAttribute('data-dd-more')) {
+        _dd.shown += DD_PAGE; ddRender();
+      } else {
+        ddGoReport(b.getAttribute('data-dd-report'));
+      }
+    });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && _dd) ddClose(); });
+  })();
 
   // ── Relationship Health ───────────────────────────────────────
   // Government relations is repeat contact, so each official is read as one
@@ -1174,7 +1610,7 @@
     // Test entries otherwise sit in the office list for good, and the day a
     // real official is recorded against that post it reads as a transfer.
     if (/^(test|testing|demo|sample|dummy|abc|xyz|na|none|nil)[0-9]*$/.test(bare)) return true;
-    return /^(beo|bsa|absa|arp|brc|crc|dm|cdo|dc|dios|dfo|principal|officer|teacher)$/.test(bare);
+    return /^(beo|bsa|absa|arp|brc|crc|dm|cdo|dc|dios|dfo|cbeo|acbeo|peeo|ueeo|cdpo|bdo|deo|cdeo|adpc|sdm|adm|ceo|vdo|sarpanch|principal|officer|teacher)$/.test(bare);
   }
   // Split a name into its words, minus honorifics and service suffixes.
   function relWords(s) {
@@ -1270,13 +1706,40 @@
     return _relBlockPosts;
   }
 
-  function relBuild(pick, pickBlock) {
+  // In UP the post itself names the office (BSA, ABSA, CDO), and the meetings
+  // held before Dec 2026 carry no department. So the department is shown and can
+  // be filtered on, but is not part of what makes an office: with it, a BSA met
+  // in October and again in January would be two offices, the first gone cold.
+  // The office a conducted meeting belongs to, keyed as relBuild keys it
+  // ('' when it names neither a post nor a person), and how it is shown.
+  function relKeyOf(m) {
+    var post = String(m.stakeholderPost || '').trim(), pk = relNorm(post) || relNorm(m.stakeholderName);
+    if (!pk) return '';
+    var keyBlock = relBlockLevelPosts()[relNorm(post)] ? relNorm(m.stakeholderBlock || m.block) : '';
+    return relNorm(m.district) + '|' + pk + (keyBlock ? '|' + keyBlock : '');
+  }
+  function relOfficeLabel(m) {
+    var post = String(m.stakeholderPost || '').trim();
+    var blk = relBlockLevelPosts()[relNorm(post)] ? String(m.stakeholderBlock || m.block || '').trim() : '';
+    return (post || String(m.stakeholderName || '').trim() || 'Not recorded') + (blk ? ' · ' + blk + ' block' : '');
+  }
+  // A meeting this page counts under the filters chosen.
+  function relIn(m, pick, pickBlock, pickDept) {
+    if (m.status !== 'Conducted') return false;
+    if (distMiss(pick, m.district)) return false;
+    if (pickBlock && String(m.stakeholderBlock || m.block || '').trim() !== pickBlock) return false;
+    if (pickDept && String(m.department || '').trim() !== pickDept) return false;
+    return !!relKeyOf(m) && !!relDayTs(m.conductDate || m.date);
+  }
+  function relBuild(pick, pickBlock, pickDept) {
     var now = Date.now(), map = {}, blockPosts = relBlockLevelPosts();
     (_allMeetings || []).forEach(function(m) {
       if (m.status !== 'Conducted') return;
       if (distMiss(pick, m.district)) return;
       var mBlock = String(m.stakeholderBlock || m.block || '').trim();
       if (pickBlock && mBlock !== pickBlock) return;
+      var dept = String(m.department || '').trim();
+      if (pickDept && dept !== pickDept) return;
       // Keyed on the POST, not the person. Officers get transferred, but the
       // office carries the relationship: the BSA of a district stays the BSA.
       var post = String(m.stakeholderPost || '').trim();
@@ -1289,7 +1752,7 @@
       var isBlockPost = !!blockPosts[relNorm(post)];
       var keyBlock = isBlockPost ? relNorm(mBlock) : '';
       var k = relNorm(m.district) + '|' + pk + (keyBlock ? '|' + keyBlock : '');
-      var r = map[k] || (map[k] = { post:(post || person), district:String(m.district||'').trim(),
+      var r = map[k] || (map[k] = { key:k, post:(post || person), department:dept, district:String(m.district||'').trim(),
                                     block:(isBlockPost ? mBlock : ''), blockLevel:isBlockPost,
                                     lastPerson:'', people:{}, count:0, last:0, first:ts, purpose:'' });
       r.count++;
@@ -1304,6 +1767,7 @@
         if (ts > pr.last) pr.last = ts;
       }
       if (ts < r.first) r.first = ts;
+      if (dept && ts >= (r.deptTs || 0)) { r.department = dept; r.deptTs = ts; }   // the latest one recorded
       if (ts > r.last) { r.last = ts; if (person) r.lastPerson = person; r.purpose = String(m.purpose||'').trim(); }
     });
     return Object.keys(map).map(function(k) {
@@ -1361,27 +1825,34 @@
     }).sort(function(a,b){ return b.missingCount - a.missingCount; });
   }
 
-  // Only the blocks that actually appear for the chosen district.
-  function relFillBlocks(pick) {
-    var sel = document.getElementById('rel-block');
+  // Only the blocks and departments that actually appear for the chosen district.
+  function relFillSel(id, allLabel, field) {
+    var sel = document.getElementById(id);
     if (!sel) return;
-    var want = {};
+    var pick = dsGet('rel-district'), want = {};
     (_allMeetings || []).forEach(function(m) {
       if (m.status !== 'Conducted') return;
       if (distMiss(pick, m.district)) return;
-      var b = String(m.stakeholderBlock || m.block || '').trim();
-      if (b) want[b] = 1;
+      var v = String(field(m) || '').trim();
+      if (v) want[v] = 1;
     });
     var list = Object.keys(want).sort();
     var sig = pick + '::' + list.join('|');
     if (sel.getAttribute('data-sig') === sig) return;   // unchanged, keep the selection
     var keep = sel.value;
-    sel.innerHTML = '<option value="">All Blocks</option>';
+    sel.innerHTML = '<option value="">' + allLabel + '</option>';
     list.forEach(function(b) {
       var o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o);
     });
     if (list.indexOf(keep) >= 0) sel.value = keep;
     sel.setAttribute('data-sig', sig);
+  }
+  function relFillBlocks() { relFillSel('rel-block', 'All Blocks', function(m){ return m.stakeholderBlock || m.block; }); }
+  function relFillDepts()  { relFillSel('rel-dept', 'All Departments', function(m){ return m.department; }); }
+  function relOfficeCell(r) {
+    return '<strong>'+esc(r.post)+'</strong>' +
+      (r.department ? '<br><span style="font-size:10px;color:#1D4ED8;">'+esc(r.department)+'</span>' : '') +
+      (r.block ? '<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>' : '');
   }
 
   function renderRelations() {
@@ -1391,20 +1862,35 @@
     var pick = dsGet('rel-district');
     var only = document.getElementById('rel-status').value;
     renderOutcomes('rel-outcomes', pick);
-    relFillBlocks(pick);
+    relFillBlocks();
+    relFillDepts();
     var pickBlock = (document.getElementById('rel-block') || {}).value || '';
-    var all = relBuild(pick, pickBlock);
+    var pickDept  = (document.getElementById('rel-dept') || {}).value || '';
+    var all = relBuild(pick, pickBlock, pickDept);
     var cold = all.filter(function(r){ return r.state === 'cold'; });
     var once = all.filter(function(r){ return r.count === 1; });
     var deep = all.filter(function(r){ return r.count >= 3; });
 
+    // What a number on this page opens: the meetings with those offices, under the filters chosen.
+    _ddRefs.rel = [];
+    var relNote = dsLabel('rel-district') + (pickBlock ? ' · ' + pickBlock : '') + (pickDept ? ' · ' + pickDept : '');
+    function relDef(title, offices, levels, note) {
+      var keys = {};
+      offices.forEach(function(r) { keys[r.key] = 1; });
+      return { title:title, test:function(m) { return relIn(m, pick, pickBlock, pickDept) && !!keys[relKeyOf(m)]; },
+               levels:levels, from:'Stakeholders', note:(note ? note + ' · ' : '') + relNote };
+    }
+    function relOne(r) {
+      return ddRef('rel', function() { return relDef(r.post + ' · ' + distLabel(r.district), [r], [], r.department || ''); });
+    }
     kpiEl.innerHTML = [
-      { n: all.length,  l: 'Offices Engaged', c: '#1D4ED8' },
-      { n: deep.length, l: 'Met 3+ Times',    c: '#065F46' },
-      { n: once.length, l: 'Met Only Once',   c: '#92400E' },
-      { n: cold.length, l: 'No Contact ' + REL_COLD_DAYS + '+ Days', c: '#991B1B' }
+      { n: all.length,  l: 'Offices Engaged', c: '#1D4ED8', set: all },
+      { n: deep.length, l: 'Met 3+ Times',    c: '#065F46', set: deep },
+      { n: once.length, l: 'Met Only Once',   c: '#92400E', set: once },
+      { n: cold.length, l: 'No Contact ' + REL_COLD_DAYS + '+ Days', c: '#991B1B', set: cold }
     ].map(function(k) {
-      return '<div class="kpi-card" style="border-top:4px solid '+k.c+';">' +
+      var ref = ddRef('rel', function() { return relDef(k.l, k.set, ['district', 'office'], k.n + ' office' + (k.n === 1 ? '' : 's')); });
+      return '<div class="kpi-card" ' + ref + ' style="border-top:4px solid '+k.c+';">' +
              '<div class="kpi-num" style="color:'+k.c+';">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div></div>';
     }).join('');
@@ -1421,7 +1907,11 @@
         covEl.innerHTML = '<div style="overflow-x:auto;"><table class="rep-table"><thead><tr>' +
           '<th>District</th><th>Covered</th><th>Never Met</th></tr></thead><tbody>' +
           gaps.map(function(c) {
-            return '<tr><td><strong>'+esc(c.district)+'</strong></td>' +
+            var ref = ddRef('rel', function() {
+              return { title:distLabel(c.district) + ' · Offices met', levels:['office'], from:'Stakeholders',
+                       test:function(m) { return ddDone(m) && ddUp(m.district) === ddUp(c.district) && !!String(m.stakeholderPost || '').trim(); } };
+            });
+            return '<tr ' + ref + '><td><strong>'+esc(c.district)+'</strong></td>' +
               '<td style="white-space:nowrap;">'+c.haveCount+' of '+c.expectedCount+'<br><span style="font-size:10px;color:#9CA3AF;">'+c.meetings+' meetings so far</span></td>' +
               '<td>'+c.missing.map(function(p){
                 return '<span style="display:inline-block;background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;margin:2px 4px 2px 0;">'+esc(p)+'</span>';
@@ -1439,7 +1929,7 @@
         chEl.innerHTML = '<div style="overflow-x:auto;"><table class="rep-table"><thead><tr>' +
           '<th>Office</th><th>District</th><th>Earlier</th><th>Now</th><th>Last Contact</th></tr></thead><tbody>' +
           changed.sort(function(a,b){ return b.days - a.days; }).map(function(r) {
-            return '<tr><td>' + '<strong>'+esc(r.post)+'</strong>'+(r.block?'<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>':'') + '</td>' +
+            return '<tr ' + relOne(r) + '><td>' + relOfficeCell(r) + '</td>' +
               '<td>'+esc(distLabel(r.district))+'</td>' +
               '<td style="font-size:11.5px;color:#9CA3AF;text-decoration:line-through;">'+esc(r.prevPerson || '-')+'</td>' +
               '<td style="font-size:11.5px;font-weight:700;color:#1D4ED8;">'+esc(r.lastPerson || '-')+'</td>' +
@@ -1461,10 +1951,10 @@
       '<th>Status</th><th>Office</th><th>District</th><th>Last Met</th>' +
       '<th>Meetings</th><th>Officials Seen</th><th>Last Contact</th></tr></thead><tbody>' +
       rows.map(function(r) {
-        return '<tr>' +
+        return '<tr ' + relOne(r) + '>' +
           '<td style="white-space:nowrap;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+dot[r.state]+';margin-right:6px;"></span>' +
             '<span style="font-size:11px;color:#6B7280;">'+word[r.state]+'</span></td>' +
-          '<td>' + '<strong>'+esc(r.post)+'</strong>'+(r.block?'<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>':'') + '</td>' +
+          '<td>' + relOfficeCell(r) + '</td>' +
           '<td>'+esc(distLabel(r.district))+'</td>' +
           '<td style="font-size:11.5px;color:#6B7280;">'+esc(r.lastPerson || '-')+(r.changed ? '<br><span style="font-size:10px;color:#1D4ED8;font-weight:700;">official changed</span>' : '')+'</td>' +
           '<td style="text-align:center;font-weight:700;">'+r.count+'</td>' +
@@ -1504,7 +1994,8 @@
   function loadReports() {
     // Fetch the employee master in parallel → full district list (incl. 0-meeting districts)
     ensureEmployees(function(){ populateReportDistricts(); });
-    if (_allMeetings) { applyReportFilters(); return; }
+    // The Overview may have read the meetings already: fill the lists too, not only the table.
+    if (_allMeetings) { populateReportBlocks(); populateReportMonths(); renderAttentionAlert(); applyReportFilters(); return; }
     document.getElementById('rp-sel-loading').style.display = 'flex';
     snapFetch('data/report.json', withTok(GAS_URL + '?action=getReportData'),
       function(res){
@@ -1523,6 +2014,7 @@
   function curDist()  { return dsGet('rp-district-sel'); }
   function curBlock() { return document.getElementById('rp-block-sel').value; }
   function curMonth() { return document.getElementById('rp-month-sel').value; }
+  function curDept()  { return document.getElementById('rp-dept-sel').value; }
 
   function fillSelect(sel, values, keepCur) {
     var cur = keepCur ? sel.value : '';
@@ -1556,6 +2048,26 @@
     });
     var months = Object.keys(set).sort(function(a,b){ return monthSortVal(a)-monthSortVal(b); });
     fillSelect(document.getElementById('rp-month-sel'), months, true);
+    populateReportDepts();   // the department list follows the same district and block
+  }
+
+  function populateReportDepts() {
+    var dist = curDist(), block = curBlock(), set = {};
+    _allMeetings.forEach(function(m){
+      if (distMiss(dist, m.district)) return;
+      if (block && m.block !== block) return;
+      var dp = String(m.department || '').trim(); if (dp) set[dp] = true;
+    });
+    var sel = document.getElementById('rp-dept-sel');
+    fillSelect(sel, Object.keys(set).sort(), true);
+    if (!set[sel.value]) sel.value = '';
+  }
+  var _rpDeptNames = [];
+  function selectDept(i) {
+    var sel = document.getElementById('rp-dept-sel');
+    sel.value = _rpDeptNames[i] || '';
+    applyReportFilters();
+    scrollAreaTo(document.getElementById('rp-detail'));
   }
 
   function onReportDistrictChange() { document.getElementById('rp-block-sel').value=''; populateReportBlocks(); populateReportMonths(); applyReportFilters(); }
@@ -1596,11 +2108,12 @@
 
   function applyReportFilters() {
     if (!_allMeetings) return;
-    var dist = curDist(), block = curBlock(), month = curMonth();
+    var dist = curDist(), block = curBlock(), month = curMonth(), dept = curDept();
     var filtered = _allMeetings.filter(function(m){
       if (distMiss(dist, m.district))    return false;
       if (block && m.block    !== block) return false;
       if (month && monthKey(m.date) !== month) return false;
+      if (dept && String(m.department || '').trim() !== dept) return false;
       return true;
     });
     _reportFiltered = filtered;
@@ -1689,13 +2202,13 @@
     });
 
     var headers = ['S.No','Meeting ID','District','Block','Planned Date','Conducted Date',
-                   'Status','Employee','Designation','Met With','Stakeholder Post',
+                   'Status','Employee','Designation','Met With','Stakeholder Post','Department',
                    'Purpose','Meeting Type','MoM Link','Photos Link'];
     var lines = [headers.map(csvCell).join(',')];
     rows.forEach(function(m, i){
       lines.push([
         i + 1, m.meetingId, m.district, m.block, m.date, m.conductDate,
-        m.status, m.employeeName, m.post, m.stakeholderName, m.stakeholderPost,
+        m.status, m.employeeName, m.post, m.stakeholderName, m.stakeholderPost, m.department,
         m.purpose, m.meetingType, m.momUrl, m.photoUrl
       ].map(csvCell).join(','));
     });
@@ -1708,6 +2221,7 @@
     if (dsGet('rp-district-sel').length) parts.push(d);
     if (b)  parts.push(b);
     parts.push(mo ? mo : 'AllMonths');
+    if (curDept()) parts.push(curDept());
     var fname = parts.join('_').replace(/[^A-Za-z0-9_\-]+/g, '_') + '.csv';
 
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1729,7 +2243,16 @@
     var parts = [ distLbl.toUpperCase() ];
     if (block) parts.push(block.toUpperCase());
     parts.push(month ? month : 'All Months');
+    if (curDept()) parts.push(curDept());
     document.getElementById('rp-dist-label').textContent = parts.join('  ·  ');
+    // What a number on this page opens: the meetings on screen, then the number's own part of them.
+    _ddRefs.rp = [];
+    var rpIn = ddFromList(meetings), rpNote = parts.join(' · ');
+    function rpDef(title, test, levels) {
+      return { title:title, test:function(m) { return rpIn(m) && test(m); }, levels:levels || ['district', 'block'],
+               from:'District Reports', note:rpNote, noReport:true };
+    }
+    function rpAll() { return true; }
 
     var t = { total:meetings.length, conducted:0, planned:0, cancelled:0, postponed:0, followup:0 };
     meetings.forEach(function(m){
@@ -1748,13 +2271,13 @@
     countEl.style.display = 'block';
 
     var kpis = [
-      { n:t.total,     l:'Total Meetings', c:'#1D4ED8', chip:distLbl },
-      { n:t.conducted, l:'Conducted',      c:'#065F46', chip:pct+'% success' },
-      { n:pending,     l:'Pending',        c:'#92400E', chip:'Planned + Delayed' },
-      { n:t.cancelled, l:'Cancelled',      c:'#991B1B', chip:'Need Follow-up' }
+      { n:t.total,     l:'Total Meetings', c:'#1D4ED8', chip:distLbl,            test:rpAll },
+      { n:t.conducted, l:'Conducted',      c:'#065F46', chip:pct+'% success',    test:ddDone },
+      { n:pending,     l:'Pending',        c:'#92400E', chip:'Planned + Delayed', test:ddPending },
+      { n:t.cancelled, l:'Cancelled',      c:'#991B1B', chip:'Need Follow-up',   test:function(m) { return m.status === 'Cancelled'; } }
     ];
     document.getElementById('rp-kpi').innerHTML = kpis.map(function(k){
-      return '<div class="kpi-card" style="border-top:4px solid '+k.c+';">' +
+      return '<div class="kpi-card" ' + ddRef('rp', function() { return rpDef(k.l, k.test); }) + ' style="border-top:4px solid '+k.c+';">' +
              '<div class="kpi-num" style="color:'+k.c+';">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div>' +
              '<span class="kpi-chip" style="background:#FEF2F2;color:'+EG+';">'+k.chip+'</span>' +
@@ -1776,18 +2299,51 @@
         document.getElementById('rp-byblock').innerHTML = blocks.map(function(bn){
           var s = bMap[bn];
           var clickable = (bn.indexOf('No Block') === -1);
+          var inB = function(m) { return (m.block || '- No Block (District-level) -') === bn; };
+          var bRef = function(lbl, test) { return ddRef('rp', function() { return rpDef(bn + ' · ' + lbl, function(m) { return inB(m) && test(m); }, []); }); };
           return '<div class="block-card"' + (clickable ? ' onclick="selectBlock(\'' + bn.replace(/'/g,"\\'") + '\')"' : ' style="cursor:default;"') + '>' +
                  '<div class="bc-name">📍 ' + bn + '</div>' +
                  '<div class="bc-stats">' +
-                   '<div class="bc-stat"><div class="bc-num" style="color:#1D4ED8;">' + s.total + '</div><div class="bc-lbl">Total</div></div>' +
-                   '<div class="bc-stat"><div class="bc-num" style="color:#065F46;">' + s.conducted + '</div><div class="bc-lbl">Conducted</div></div>' +
-                   '<div class="bc-stat"><div class="bc-num" style="color:#92400E;">' + (s.total - s.conducted) + '</div><div class="bc-lbl">Pending</div></div>' +
+                   '<div class="bc-stat" ' + bRef('All', rpAll) + '><div class="bc-num" style="color:#1D4ED8;">' + s.total + '</div><div class="bc-lbl">Total</div></div>' +
+                   '<div class="bc-stat" ' + bRef('Conducted', ddDone) + '><div class="bc-num" style="color:#065F46;">' + s.conducted + '</div><div class="bc-lbl">Conducted</div></div>' +
+                   '<div class="bc-stat" ' + bRef('Pending (not conducted)', function(m) { return !ddDone(m); }) + '><div class="bc-num" style="color:#92400E;">' + (s.total - s.conducted) + '</div><div class="bc-lbl">Pending</div></div>' +
                  '</div></div>';
         }).join('');
         blockCard.style.display = 'block';
       } else { blockCard.style.display = 'none'; }
     } else {
       blockCard.style.display = 'none';
+    }
+
+    // Department-wise breakdown - the same post exists in several departments
+    var deptCard = document.getElementById('rp-bydept-card');
+    var dMap = {};
+    meetings.forEach(function(m){
+      var dn = String(m.department || '').trim() || 'Not recorded';
+      if (!dMap[dn]) dMap[dn] = { total:0, conducted:0 };
+      dMap[dn].total++;
+      if ((m.status||'') === 'Conducted') dMap[dn].conducted++;
+    });
+    var dNames = Object.keys(dMap).sort(function(a,b){
+      return (a === 'Not recorded') - (b === 'Not recorded') || dMap[b].conducted - dMap[a].conducted || dMap[b].total - dMap[a].total;
+    });
+    _rpDeptNames = dNames;   // the card passes its index, since names carry quotes
+    if (dNames.length && !(dNames.length === 1 && dNames[0] === 'Not recorded')) {
+      document.getElementById('rp-bydept').innerHTML = dNames.map(function(dn, i){
+        var s = dMap[dn], clickable = dn !== 'Not recorded' && dn !== curDept();
+        var inD = function(m) { return (String(m.department || '').trim() || 'Not recorded') === dn; };
+        var dRef = function(lbl, test) { return ddRef('rp', function() { return rpDef(dn + ' · ' + lbl, function(m) { return inD(m) && test(m); }); }); };
+        return '<div class="block-card"' + (clickable ? ' onclick="selectDept(' + i + ')"' : ' style="cursor:default;"') + '>' +
+               '<div class="bc-name">' + esc(dn) + '</div>' +
+               '<div class="bc-stats">' +
+                 '<div class="bc-stat" ' + dRef('All', rpAll) + '><div class="bc-num" style="color:#1D4ED8;">' + s.total + '</div><div class="bc-lbl">Total</div></div>' +
+                 '<div class="bc-stat" ' + dRef('Conducted', ddDone) + '><div class="bc-num" style="color:#065F46;">' + s.conducted + '</div><div class="bc-lbl">Conducted</div></div>' +
+                 '<div class="bc-stat" ' + dRef('Pending (not conducted)', function(m) { return !ddDone(m); }) + '><div class="bc-num" style="color:#92400E;">' + (s.total - s.conducted) + '</div><div class="bc-lbl">Pending</div></div>' +
+               '</div></div>';
+      }).join('');
+      deptCard.style.display = 'block';
+    } else {
+      deptCard.style.display = 'none';
     }
 
     var conducted = meetings.filter(function(m){ return (m.status||'')==='Conducted'; });
@@ -1813,10 +2369,13 @@
     document.getElementById('rp-bypost').innerHTML = byPost.length===0
       ? (rpEmpty || '<div style="color:#9CA3AF;font-size:13px;padding:12px 0;">No conducted meetings</div>')
       : byPost.map(function(bp){
+          var ofPost = function(m) { return ddDone(m) && (m.post || 'Unknown') === bp.post; };
           var empRows = bp.employees.map(function(em){
-            return '<div class="post-emp-row"><span class="post-emp-name">'+em.name+'</span><span class="post-emp-n">'+em.count+'</span></div>';
+            var ref = ddRef('rp', function() { return rpDef((em.name || 'Not recorded') + ' · Conducted', function(m) { return ofPost(m) && (m.employeeName || '') === em.name; }, []); });
+            return '<div class="post-emp-row" ' + ref + '><span class="post-emp-name">'+esc(em.name)+'</span><span class="post-emp-n">'+em.count+'</span></div>';
           }).join('');
-          return '<div class="post-card"><div class="post-card-head"><div class="post-card-name">'+bp.post+'</div><div class="post-card-count">'+bp.count+'</div></div>'+empRows+'</div>';
+          var head = ddRef('rp', function() { return rpDef(bp.post + ' · Conducted', ofPost, ['officer']); });
+          return '<div class="post-card"><div class="post-card-head" ' + head + '><div class="post-card-name">'+esc(bp.post)+'</div><div class="post-card-count">'+bp.count+'</div></div>'+empRows+'</div>';
         }).join('');
 
     // All Conducted Meetings - paginated (20/page, newest first)
@@ -1861,6 +2420,7 @@
              '<td style="font-size:11px;color:#6B7280;">'+r.post+'</td>' +
              '<td><strong>'+r.stakeholderName+'</strong></td>' +
              '<td style="font-size:11px;color:#6B7280;">'+r.stakeholderPost+'</td>' +
+             '<td style="font-size:11px;color:#6B7280;">'+esc(r.department || '-')+'</td>' +
              '<td>'+r.purpose+'</td>' +
              '<td><span class="badge-type">'+r.meetingType+'</span></td>' +
              '<td>'+momLink+'</td>' +
@@ -1870,7 +2430,7 @@
     }).join('');
     var table = '<table class="rep-table"><thead><tr>' +
       '<th>#</th><th>Meeting ID</th><th>Date</th><th>District</th><th>By</th><th>Designation</th>' +
-      '<th>Met With</th><th>Post</th><th>Purpose</th><th>Type</th><th>MoM</th><th>Photos</th><th>Govt MoM</th>' +
+      '<th>Met With</th><th>Post</th><th>Department</th><th>Purpose</th><th>Type</th><th>MoM</th><th>Photos</th><th>Govt MoM</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>';
     var pager = pages <= 1 ? '' :
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap;">' +
@@ -1934,6 +2494,14 @@
     document.getElementById('pf-count').textContent = f.length + ' meeting' + (f.length !== 1 ? 's' : '');
     document.getElementById('pf-label').textContent =
       dsLabel('pf-district').toUpperCase() + '  ·  ' + (month || 'All Months') + '  ·  ' + (st || 'All Statuses');
+    // What a number on this page opens: the meetings in the filters, then the number's own part of them.
+    _ddRefs.pf = [];
+    var pfIn = ddFromList(f);
+    _pfDef = function(title, test, levels) {
+      return { title:title, test:function(m) { return pfIn(m) && test(m); }, levels:levels,
+               from:'Team Performance', note:dsLabel('pf-district') + ' · ' + (month || 'All Months') + ' · ' + (st || 'All Statuses'),
+               report:{ month:month } };
+    };
 
     renderCoverage(f, dsOne('pf-district'));
 
@@ -1945,13 +2513,13 @@
       if (m.district) uDist[m.district] = 1;
     });
     var kpis = [
-      { n:f.length,                   l:'Meetings',     ic:'📊', c:'#8B1212' },
-      { n:Object.keys(uPeople).length, l:'Team Members', ic:'👥', c:'#1D4ED8' },
-      { n:Object.keys(uDesig).length,  l:'Designations', ic:'🏷️', c:'#065F46' },
-      { n:Object.keys(uDist).length,   l:'Districts',    ic:'📍', c:'#92400E' }
+      { n:f.length,                   l:'Meetings',     ic:'📊', c:'#8B1212', lv:['district', 'officer'] },
+      { n:Object.keys(uPeople).length, l:'Team Members', ic:'👥', c:'#1D4ED8', lv:['officer'] },
+      { n:Object.keys(uDesig).length,  l:'Designations', ic:'🏷️', c:'#065F46', lv:['post', 'officer'] },
+      { n:Object.keys(uDist).length,   l:'Districts',    ic:'📍', c:'#92400E', lv:['district', 'officer'] }
     ];
     document.getElementById('pf-kpi').innerHTML = kpis.map(function(k){
-      return '<div class="kpi-card" style="--kpi-c:'+k.c+';--kpi-bg:'+k.c+'14;">' +
+      return '<div class="kpi-card" ' + ddRef('pf', function() { return _pfDef(k.l, function() { return true; }, k.lv); }) + ' style="--kpi-c:'+k.c+';--kpi-bg:'+k.c+'14;">' +
              '<div class="kpi-icon">'+k.ic+'</div>' +
              '<div class="kpi-num">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div></div>';
@@ -1974,7 +2542,7 @@
         ? noMeetingMsg(month)
         : '<table class="rep-table"><thead><tr><th>#</th><th>Employee</th><th>Designation</th><th>District</th><th style="text-align:right;">Meetings</th></tr></thead><tbody>' +
           people.map(function(p, i){
-            return '<tr>' +
+            return '<tr ' + ddRef('pf', function() { return _pfDef(p.name, function(m) { return (m.employeeName || '-') === p.name; }, []); }) + '>' +
               '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
               '<td style="font-weight:700;">'+esc(p.name)+'</td>' +
               '<td style="font-size:11px;color:#6B7280;">'+esc(p.desig)+'</td>' +
@@ -1995,7 +2563,7 @@
       ? '<div style="color:#9CA3AF;font-size:13px;padding:16px 0;">No meetings for this selection</div>'
       : '<table class="rep-table"><thead><tr><th>#</th><th>Designation</th><th style="text-align:right;">Meetings</th><th></th></tr></thead><tbody>' +
         _perfDesigs.map(function(p, i){
-          return '<tr style="cursor:pointer;" onclick="showDesigDetail('+i+')">' +
+          return '<tr ' + ddRef('pf', function() { return _pfDef(p.k, function(m) { return ((m.post || '-').toString().trim() || '-') === p.k; }, ['officer']); }) + '>' +
             '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
             '<td style="font-weight:700;">'+esc(p.k)+'</td>' +
             '<td style="text-align:right;font-weight:800;color:'+EG+';">'+p.n+'</td>' +
@@ -2004,8 +2572,15 @@
         }).join('') + '</tbody></table>';
   }
 
-  // Designations excluded from Profile Coverage (non-field / internal roles)
+  // Designations left out of Profile Coverage: internal and test profiles.
+  // Anything starting "Test" is the developer's own login (Test User, Testing
+  // Head), there to try things out, so neither the person nor their meetings
+  // count (2 Oct 2026: "Test User" was showing, the list only had Testing Head).
   var _covExclude = { 'testing head': 1 };
+  function _covExcluded(desig) {
+    var d = (desig || '').toString().trim().toLowerCase();
+    return !!_covExclude[d] || /^test/.test(d);
+  }
   // ── Profile Coverage ──
   function renderCoverage(f, dist) {
     var covEl = document.getElementById('pf-coverage');
@@ -2019,12 +2594,14 @@
     f.forEach(function(m){ if (m.employeeName) active[_normNm(m.employeeName)] = 1; });
     // Team members in scope (respect the district filter; drop excluded profiles)
     var emps = _allEmployees.filter(function(e){
-      if (_covExclude[_normDg(e.designation).toLowerCase()]) return false;
+      if (_covExcluded(_normDg(e.designation))) return false;
       return !dist || (e.district || '').toUpperCase() === dist.toUpperCase();
     });
     // name → designation (from master) so meeting counts group by the master's profile
     var nameDesig = {};
     emps.forEach(function(e){ nameDesig[_normNm(e.name)] = _normDg(e.designation); });
+    // the profile a meeting counts under here, as the Meetings column counts it
+    function covDesig(m) { return nameDesig[_normNm(m.employeeName)] || _normDg(m.post); }
 
     // Build coverage buckets keyed by designation
     var cov = {};
@@ -2036,7 +2613,7 @@
     });
     f.forEach(function(m){
       var d = nameDesig[_normNm(m.employeeName)] || _normDg(m.post);
-      if (_covExclude[d.toLowerCase()]) return;   // skip excluded profiles' meetings
+      if (_covExcluded(d)) return;   // skip excluded profiles' meetings
       bucket(d).meetings++;
     });
     var arr = Object.keys(cov).map(function(k){
@@ -2059,7 +2636,7 @@
         arr.map(function(c, i){
           var col = c.pct >= 75 ? '#065F46' : (c.pct >= 40 ? '#92400E' : '#B91C1C');
           var bg  = c.pct >= 75 ? '#ECFDF5' : (c.pct >= 40 ? '#FFFBEB' : '#FEF2F2');
-          return '<tr>' +
+          return '<tr ' + ddRef('pf', function() { return _pfDef(c.desig, function(m) { return !_covExcluded(covDesig(m)) && covDesig(m) === c.desig; }, ['officer']); }) + '>' +
             '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
             '<td style="font-weight:700;">'+esc(c.desig)+'</td>' +
             '<td style="text-align:right;font-weight:700;">'+c.total+'</td>' +
@@ -2068,7 +2645,7 @@
             '<td style="text-align:right;"><span style="display:inline-block;min-width:44px;padding:3px 8px;border-radius:20px;font-weight:800;font-size:12px;color:'+col+';background:'+bg+';">'+c.pct+'%</span></td>' +
           '</tr>';
         }).join('') +
-        '<tr style="border-top:2px solid #E5E7EB;background:#FAFAFA;">' +
+        '<tr ' + ddRef('pf', function() { return _pfDef('All profiles', function(m) { return !_covExcluded(covDesig(m)); }, ['district', 'officer']); }) + ' style="border-top:2px solid #E5E7EB;background:#FAFAFA;">' +
           '<td></td><td style="font-weight:800;">TOTAL</td>' +
           '<td style="text-align:right;font-weight:800;">'+totPeople+'</td>' +
           '<td style="text-align:right;font-weight:800;color:#1D4ED8;">'+totActive+'</td>' +
@@ -2110,7 +2687,7 @@
     }
   }
 
-  var _perfFiltered = [], _perfDesigs = [], _openDesig = -1;
+  var _perfFiltered = [], _perfDesigs = [], _openDesig = -1, _pfDef = null;
   function closeDesigDetail() { _openDesig = -1; document.getElementById('pf-desigdetail').innerHTML = ''; }
   function showDesigDetail(idx) {
     // Click the same row again → close (toggle)
@@ -2143,6 +2720,8 @@
   // The dashboard opens one page for all four sections: report.html?embed=1&view=reports
   var _askedView = (/[?&]view=(\w+)/.exec(location.search) || [])[1];
   if (_askedView && TOPBAR.hasOwnProperty(_askedView)) PORTAL_VIEW = _askedView;
+  paintScope();   // inside the app: say whose districts these are
+
   showView(PORTAL_VIEW);
 </script>
 
@@ -2186,7 +2765,8 @@
       } catch (e) { return null; }
     }
     var ME = signedIn();
-    if (!ME) return;
+    // State, Zone and District leads only; the server says the same.
+    if (!ME || ['State', 'District', 'Zone'].indexOf(ME.role) < 0) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var fab = $('cb-fab'), panel = $('cb-panel'), body = $('cb-body'), input = $('cb-in'), sendBtn = $('cb-send');
@@ -2201,10 +2781,8 @@
     } catch (e) {}
     function save() { try { sessionStorage.setItem(STORE, JSON.stringify({ token: ME.token, msgs: msgs.slice(-KEEP) })); } catch (e) {} }
 
-    var lead = ME.role === 'Field'
-      ? ['Meri pichhli meetings me kya hua?', 'Mere kaun se plan abhi pending hain?', 'Kis adhikari ne kya waada kiya?']
-      : ['Is mahine kis jile me sabse kam meetings hui?', 'Which offices have not been met for over 60 days?',
-         'BSA ke saath kya waade hue hain?', 'Pichhle mahine ki meetings ka saar batao'];
+    var lead = ['Is mahine kis jile me sabse kam meetings hui?', 'Which offices have not been met for over 60 days?',
+                'BSA ke saath kya waade hue hain?', 'Pichhle mahine ki meetings ka saar batao'];
 
     function fmt(t) {
       var lines = esc(t || '').split('\n'), out = '', list = false;

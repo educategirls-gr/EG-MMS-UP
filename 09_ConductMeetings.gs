@@ -127,6 +127,8 @@ function conductMeetingNow_(payload) {
       for (var i = 1; i < pd.length; i++) {
         if ((pd[i][0] || '').toString() === payload.meetingId) {
           planRowIdx = i;
+          // the department as planned, for the MoM, the follow-up and the conducted row
+          if (!payload.department) payload.department = (pd[i][COL_PLAN_DEPT - 1] || '').toString().trim();
           break;
         }
       }
@@ -167,7 +169,7 @@ function conductMeetingNow_(payload) {
             followUpId, payload.district||'', payload.employeeName||'',
             payload.designation||'', payload.email||'',
             payload.followUp.date, payload.followUp.time||'',
-            payload.duration||'', payload.meetingType||'',
+            payload.duration||'', meetingTypeOf_(payload.meetingType),
             payload.adhikariName||'', payload.adhikariPost||'',
             payload.purpose||'', '',
             'Follow-up', '', '', '',
@@ -175,6 +177,7 @@ function conductMeetingNow_(payload) {
             fuNow2.toLocaleString('en-IN'), payload.meetingId
           ]);
           fuPlanSheet.getRange(fuPlanSheet.getLastRow(), 7).setNumberFormat('@'); // keep time as text
+          if (payload.department) putLateCol_(fuPlanSheet, fuPlanSheet.getLastRow(), COL_PLAN_DEPT, 'Department', payload.department);
         }
       } catch(fe) { followUpId = ''; }
     }
@@ -204,7 +207,7 @@ function conductMeetingNow_(payload) {
     cSheet.appendRow([
       payload.meetingId,    payload.district,      payload.employeeName,
       payload.designation,  payload.email,
-      payload.originalDate, payload.originalTime,  payload.duration,      payload.meetingType,
+      payload.originalDate, payload.originalTime,  payload.duration,      meetingTypeOf_(payload.meetingType),
       payload.adhikariName, payload.adhikariPost,  payload.purpose,       payload.agenda,
       payload.conductDate,  payload.conductTime,   payload.keyPoints,
       photoFolderUrl,       momUrl,
@@ -232,6 +235,11 @@ function conductMeetingNow_(payload) {
     } catch (sbErr) { /* both are optional, never fail the conduct over them */ }
     // Its own try, after the outcome is safely written: never fail the conduct over it.
     try { saveCommitment_(cSheet, clr, payload); } catch (cmErr) {}
+    try { if (payload.department) putLateCol_(cSheet, clr, COL_CON_DEPT, 'Department', payload.department); } catch (dpErr) {}
+    try {
+      var ocNote = (payload.outcomeOther || '').toString().replace(/\s+/g, ' ').trim().substring(0, 300);
+      if ((payload.outcome || '').toString().trim() === 'Other' && ocNote) putLateCol_(cSheet, clr, COL_CON_OUTCOME_NOTE, 'Outcome (Other)', ocNote);
+    } catch (onErr) {}
 
     // 5. Update status in Plan Meetings to "Conducted" - NEVER delete, keeps master ledger intact for dashboard reporting
     if (planSheet && planRowIdx > 0) {
@@ -367,13 +375,18 @@ function createMoMDoc(d, photoFolderUrl) {
   // Stakeholder
   sec('Stakeholder / Official');
   body.appendParagraph((d.adhikariName || '-') + '   |   ' + (d.adhikariPost || '-'));
+  if (d.department) body.appendParagraph('Department: ' + d.department);
 
   // Attendees
   sec('Attended By (EG Team)');
   body.appendParagraph((d.employeeName || '-') + '   (' + (d.designation || '-') + ')');
-  if (d.colleagueName) {
-    body.appendParagraph((d.colleagueName || '') + '   (' + (d.colleaguePost || '') + ')');
-  }
+  // One line per colleague, each with their designation when the lists line up.
+  var cNames = colleagueNames_(d.colleagueName);
+  var cPosts = (d.colleaguePost || '').toString().split(',').map(function(x) { return x.trim(); });
+  cNames.forEach(function(n, i) {
+    var p = cNames.length === 1 ? (d.colleaguePost || '').toString().trim() : (cPosts[i] || '');
+    body.appendParagraph(n + (p && p !== '-' ? '   (' + p + ')' : ''));
+  });
 
   // Agenda
   sec('Agenda');
@@ -659,3 +672,80 @@ function deleteMeeting(meetingId, email) {
   }
 }
 
+// ── Edit a meeting not yet held ─────────────────────────────
+// Everything the plan form asks can be changed while the meeting is Planned,
+// Follow-up or Postponed; the id, the officer and the status stay. Own
+// meetings only (State: any). The calendar event is taken down and the hourly
+// sync makes it again with the new details, and a colleague added here gets
+// the invitation the others had when it was planned.
+var EDITABLE_STATUSES = { '': 1, 'Planned': 1, 'Follow-up': 1, 'Postponed': 1 };
+function updateMeeting(session, data) {
+  return withScriptLock_(function() { return updateMeeting_(session, data); });
+}
+function updateMeeting_(session, data) {
+  try {
+    var email = (session && session.email || '').toString().trim().toLowerCase();
+    if (!email || !getEmployeeByEmail(email)) return { success: false, message: 'ACCESS_REVOKED' };
+    var id = (data.meetingId || '').toString().trim();
+    var req = [];
+    if (!id) req.push('meeting id');
+    if (!(data.meetingDate  || '').toString().trim()) req.push('date');
+    if (!(data.adhikariName || '').toString().trim()) req.push('stakeholder name');
+    if (!(data.adhikariPost || '').toString().trim()) req.push('stakeholder post');
+    if (!(data.purpose      || '').toString().trim()) req.push('purpose');
+    if (req.length) return { success: false, message: 'BODY_MISSING', missing: req };
+    var sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(MEETINGS_SHEET);
+    if (!sheet) return { success: false, message: 'Meetings sheet not found.' };
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if ((rows[i][0] || '').toString().trim() !== id) continue;
+      var r = rows[i], owner = (r[4] || '').toString().trim().toLowerCase();
+      if (owner !== email && (session.role || '').toString() !== 'State') {
+        return { success: false, message: 'You can edit only your own meetings.' };
+      }
+      if (!EDITABLE_STATUSES[(r[13] || '').toString().trim()]) {
+        return { success: false, message: 'Only a meeting that has not been held yet can be edited.' };
+      }
+      // The one-day-back limit applies to a new date, so an overdue meeting's
+      // agenda can still be corrected without moving it.
+      if (dayKey_(r[5]) !== (data.meetingDate || '').toString().trim() && !planDateAllowed_(data.meetingDate)) {
+        return { success: false, message: PLAN_DATE_MSG };
+      }
+      var at = i + 1, oldDistrict = (r[1] || '').toString().trim();
+      // An officer who has moved since keeps the district the meeting was filed
+      // under, unless they pick another one they may use.
+      var kept = !data.askedDistrict || normDist_(data.askedDistrict) === normDist_(oldDistrict);
+      var district = (kept && oldDistrict) ? oldDistrict : (data.district || oldDistrict).toString().trim();
+      var put = function(col, v) { sheet.getRange(at, col).setValue(v); };
+      put(2, district);
+      put(6, data.meetingDate);
+      sheet.getRange(at, 7).setNumberFormat('@'); put(7, data.meetingTime || '');   // time kept as text
+      put(8, data.duration || '');
+      put(9, meetingTypeOf_(data.meetingType));
+      put(10, data.adhikariName); put(11, data.adhikariPost);
+      put(12, data.purpose);      put(13, data.agenda || '');
+      put(18, data.colleagueName || ''); put(19, data.colleaguePost || '');
+      put(COL_PLAN_SKBLOCK, data.adhikariBlock || '');
+      // a page still open from before does not know the department: it is left as it was
+      if (data.department !== undefined) putLateCol_(sheet, at, COL_PLAN_DEPT, 'Department', data.department);
+      calEventDrop_(r[COL_CAL_EVENT - 1]); put(COL_CAL_EVENT, '');
+      var before = {};
+      colleaguesFound_(r[17], owner).forEach(function(c) { before[c.email.toLowerCase()] = 1; });
+      var mail = {};
+      for (var k in data) mail[k] = data[k];
+      mail.district = district; mail.email = owner;
+      mail.employeeName = (r[2] || '').toString(); mail.designation = (r[3] || '').toString();
+      colleaguesFound_(data.colleagueName, owner).forEach(function(c) {
+        if (before[c.email.toLowerCase()]) return;
+        try { sendColleagueNotificationTo_(mail, id, c); } catch (me) { /* a mail must not fail the edit */ }
+      });
+      invalidateUser(owner, district);
+      if (normDist_(oldDistrict) !== normDist_(district)) invalidateUser(owner, oldDistrict);
+      if (owner !== email) invalidateUser(email);
+      return { success: true, meetingId: id };
+    }
+    return { success: false, message: 'Meeting not found.' };
+  } catch (err) {
+    return { success: false, message: err.message };
+  }
+}

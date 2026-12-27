@@ -74,7 +74,7 @@ function apiResponse(e, method) {
     var ADMIN  = { bulkUpdateEmployeeDB: 1, importFromSource: 1, peekSourceSheet: 1 };
     // Writes and heavy requests that the pages send only as a POST. Sign-in is
     // deliberately not in this list: it is left exactly as it is.
-    var POST_ONLY = { saveMeeting:1, conductMeeting:1, postponeMeeting:1, cancelMeeting:1, uploadGovtMom:1,
+    var POST_ONLY = { saveMeeting:1, updateMeeting:1, conductMeeting:1, postponeMeeting:1, cancelMeeting:1, uploadGovtMom:1,
                       askMeetings:1, transcribeVoice:1, sendMeetingFeedback:1 };
 
     // Turned away at the door while the document is unreachable, so the queue
@@ -92,7 +92,21 @@ function apiResponse(e, method) {
       result = { success:false, message:'BODY_MISSING' };
     } else if (PUBLIC[action]) {
       // ── No auth required ──────────────────────────────────────
-      if      (action === 'sendOTP')           result = sendOTP(e.parameter.email || '');
+      // Except that inside the app the analytics ask with scoped=1 and the
+      // person's token, and get only their own districts (see viewScope_).
+      var vSess = null, vScope = null, vAsk = (e.parameter.scoped === '1') && VIEW_SCOPED_ACTIONS[action];
+      if (vAsk) {
+        vSess = getSession(token);
+        if (vSess) {
+          vScope = viewScope_(vSess);
+          try { CacheService.getScriptCache().put('SESSION_' + token, JSON.stringify(vSess), 3600); } catch(se) {}
+        }
+      }
+      if      (vAsk && !vSess)                 result = { success: false, message: 'AUTH_REQUIRED' };
+      else if (vScope && action === 'getDashboardStats') result = getDashboardStats(vSess.email, false, '', vScope);
+      else if (vScope && action === 'getReportData')     result = scopeReportData_(getReportData(), vScope);
+      else if (vScope && action === 'getEmployeeMaster') result = scopeEmployees_(getEmployeeMaster(), vScope);
+      else if (action === 'sendOTP')           result = sendOTP(e.parameter.email || '');
       else if (action === 'verifyOTP')         result = verifyOTP(e.parameter.email || '', e.parameter.otp || '');
       else if (action === 'loginPassword')      result = loginPassword(e.parameter.email || '', (body.password || ''));   // body only: a password must never reach a log through the URL
       else if (action === 'getDashboardStats') result = getDashboardStats(e.parameter.email || '', e.parameter.all === '1');
@@ -123,9 +137,12 @@ function apiResponse(e, method) {
         else if (action === 'getZoneTeamEmployees') result = getZoneTeamEmployees(session.zone, session.email);
         else if (action === 'getPlanDistricts')     result = getPlanDistricts(session.role, session.zone, (session.districts && session.districts.length) ? session.districts : [session.district]);
         else if (action === 'getDistrictAllMeetings') {
-          // Active district: own/charge districts for District role; any for State
-          result = getDistrictAllMeetings(resolveActiveDistrict_(session, e.parameter.district));
+          // Active district: own/charge districts for District role; any for State.
+          // Block officers see their own block (getBlockAllMeetings), not the district.
+          result = (role === 'Field') ? { success: false, message: 'FORBIDDEN' }
+                 : getDistrictAllMeetings(resolveActiveDistrict_(session, e.parameter.district));
         }
+        else if (action === 'getBlockAllMeetings')  result = blockMeetingsFor_(session);
         else if (action === 'getStateAllMeetings')  result = (role === 'State')
                                                        ? getStateAllMeetings()
                                                        : { success: false, message: 'FORBIDDEN' };
@@ -163,6 +180,11 @@ function apiResponse(e, method) {
           body.email = session.email; body.employeeName = session.name;
           body.district = resolveActiveDistrict_(session, body.district); body.designation = session.designation; body.block = session.block;
           result = saveMeeting(body);
+        }
+        else if (action === 'updateMeeting') {
+          body.askedDistrict = body.district;   // see updateMeeting_: the meeting's own district may stay
+          body.district = resolveActiveDistrict_(session, body.district);
+          result = updateMeeting(session, body);
         }
         else if (action === 'conductMeeting')   { body.email = session.email; result = conductMeeting(body); }
         else if (action === 'uploadGovtMom')    { result = uploadGovtMom(body, session); }

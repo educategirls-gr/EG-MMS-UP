@@ -29,7 +29,7 @@
   function dsOne(id)   { var p = dsGet(id); return p.length === 1 ? p[0] : ''; }
   function dsLabel(id) {
     var p = dsGet(id);
-    return p.length === 0 ? 'All Districts' : (p.length === 1 ? p[0] : p.length + ' districts');
+    return p.length === 0 ? (SCOPED ? MY_SCOPE : 'All Districts') : (p.length === 1 ? p[0] : p.length + ' districts');
   }
   function dsRender(id, values, onChange) {
     var box = document.getElementById(id);

@@ -136,6 +136,26 @@ function getReportData() {
     // conducted rows for the same meeting. Counting them flat made the portal's
     // district, team and stakeholder pages disagree with its own Overview,
     // which reads the current state of each meeting from the plan sheet.
+    // Department from the plan row, or else the conducted row. The Postponed tab
+    // has no meeting type and no official's block; the plan row has both.
+    var deptOf = {}, planOf = {};
+    [[MEETINGS_SHEET, COL_PLAN_DEPT], [CONDUCTED_SHEET, COL_CON_DEPT]].forEach(function(x) {
+      var rows = sheetRows_(x[0]) || [];
+      for (var r = 1; r < rows.length; r++) {
+        var did = (rows[r][0] || '').toString().trim(), dv = (rows[r][x[1] - 1] || '').toString().trim();
+        if (did && dv && !deptOf[did]) deptOf[did] = dv;
+        if (did && x[0] === MEETINGS_SHEET && !planOf[did]) planOf[did] = rows[r];
+      }
+    });
+    meetings.forEach(function(m) {
+      var mid = (m.meetingId || '').toString().trim(), pRow = planOf[mid];
+      m.department = deptOf[mid] || '';
+      if (pRow && m.status === 'Postponed') {
+        if (!m.meetingType)      m.meetingType      = (pRow[8] || '').toString();
+        if (!m.stakeholderBlock) m.stakeholderBlock = (pRow[COL_PLAN_SKBLOCK - 1] || '').toString();
+      }
+      m.meetingType = meetingTypeOf_(m.meetingType);   // the old names under the new one
+    });
     var STATUS_RANK = { 'Conducted':4, 'Cancelled':3, 'Postponed':2, 'Follow-up':1, 'Planned':1 };
     var byId = {}, idOrder = [];
     meetings.forEach(function(m) {
@@ -293,10 +313,110 @@ function getAllReports(email) {
 // ------------------------------------------------------------
 //  DASHBOARD STATS - cards & reports data
 // ------------------------------------------------------------
-function getDashboardStats(email, allDistricts, activeDistrict) {
+// ── Analytics inside the app, cut to the person's districts ─────────────
+// As in Rajasthan (Alok, 27 Dec 2026). With scoped=1 and a token the three
+// portal calls answer for the signed-in person only: their district plus any
+// additional ones (column H) for District and Field, the zone for a Zone
+// lead, everything for State. Their own meetings filed elsewhere (a State-
+// level district such as LUCKNOW) count too. The open portal, report.html on
+// its own, is unchanged and still shows everything.
+// A block officer (Field) sees their own block(s) only, the
+// same rule as Block Meetings: the official sits in one of their blocks
+// (Stakeholder Block) or the officer who holds it works there, plus their own
+// meetings wherever filed. A Field row with no block keeps the district view.
+// District leads still see every block of their districts, State everything.
+var VIEW_SCOPED_ACTIONS = { getDashboardStats: 1, getReportData: 1, getEmployeeMaster: 1 };
+function viewScope_(session) {
+  var role = (session && session.role || '').toString();
+  if (role === 'State') return null;   // the whole state
+  var ds = [];
+  if (role === 'Zone') ds = (ZONE_DISTRICTS[findZoneKey_(session.zone || '')] || []).slice();
+  else ds = (session.districts && session.districts.length) ? session.districts.slice() : [session.district];
+  var set = {}, names = [];
+  ds.forEach(function(d) {
+    var k = normDist_(d);
+    if (k && !set[k]) { set[k] = 1; names.push(d.toString().trim()); }
+  });
+  var email = (session.email || '').toString().trim().toLowerCase(), blocks = null, blockNames = [];
+  if (role === 'Field') {
+    // The sheet, not the sign-in: a block changed in Employee_DB counts at once.
+    var me = getEmployeeByEmail(email) || session;
+    var bs = blockSet_(empBlocks_(me) || session.block);
+    if (Object.keys(bs).length) {
+      blocks = bs; blockNames = Object.keys(bs);
+      // Someone with blocks in two districts sees both.
+      empDistricts_(me).forEach(function(d) {
+        var dk = normDist_(d);
+        if (dk && !set[dk]) { set[dk] = 1; names.push(d); }
+      });
+    }
+  }
+  return { districts: set, names: names, email: email, blocks: blocks, blockNames: blockNames };
+}
+// skBlock: the official's block. offBlock: the block(s) of the officer who
+// holds the meeting, as Employee_DB has them (comma list).
+function inBlockScope_(scope, skBlock, offBlock) {
+  if (!scope || !scope.blocks) return true;
+  if (scope.blocks[blockKey_(skBlock)]) return true;
+  var ob = blockSet_(offBlock);
+  for (var k in ob) if (scope.blocks[k]) return true;
+  return false;
+}
+function inViewScope_(scope, district, email, skBlock, offBlock) {
+  if (!scope) return true;
+  if (email && email.toString().trim().toLowerCase() === scope.email) return true;   // their own, wherever filed
+  if (!scope.districts[normDist_(district)]) return false;
+  return inBlockScope_(scope, skBlock, offBlock);
+}
+// The portal's meeting list carries no email, so who holds a meeting is found
+// by its id in the plan and conducted rows: the person's own ones, and for a
+// block view all the blocks of the officer (the list itself names only one).
+function meetingOfficers_() {
+  var ids = {};
+  [MEETINGS_SHEET, CONDUCTED_SHEET].forEach(function(name) {
+    var rows = sheetRows_(name) || [];
+    for (var i = 1; i < rows.length; i++) {
+      var who = (rows[i][4] || '').toString().trim().toLowerCase();
+      if (!who) continue;
+      var id = (rows[i][0] || '').toString().trim(), had = ids[id] || (ids[id] = []);
+      if (had.indexOf(who) < 0) had.push(who);
+    }
+  });
+  return ids;
+}
+function scopeReportData_(full, scope) {
+  if (!full || full.success === false || !scope) return full;
+  var heldBy = meetingOfficers_(), offBlocks = scope.blocks ? officerBlockMap_() : {}, out = {};
+  for (var k in full) out[k] = full[k];
+  out.meetings = (full.meetings || []).filter(function(m) {
+    var who = heldBy[(m.meetingId || '').toString().trim()] || [];
+    if (who.indexOf(scope.email) >= 0) return true;
+    var offB = who.map(function(w) { return offBlocks[w] || ''; }).filter(String).join(',');
+    return !!scope.districts[normDist_(m.district)] && inBlockScope_(scope, m.stakeholderBlock, offB || m.block);
+  });
+  out.scope = scope.names;
+  if (scope.blocks) out.scopeBlocks = scope.blockNames;
+  return out;
+}
+function scopeEmployees_(full, scope) {
+  if (!full || full.success === false || !scope) return full;
+  var out = {};
+  for (var k in full) out[k] = full[k];
+  out.employees = (full.employees || []).filter(function(e) {
+    return !!scope.districts[normDist_(e.district)] && inBlockScope_(scope, '', e.block);
+  });
+  out.scope = scope.names;
+  if (scope.blocks) out.scopeBlocks = scope.blockNames;
+  return out;
+}
+
+function getDashboardStats(email, allDistricts, activeDistrict, scope) {
   try {
     var statKey = 'stats_' + email.trim().toLowerCase() + '_' + (allDistricts ? '1' : '0') + '_' + (activeDistrict || '').toString().trim().toLowerCase();
-    var statHit = cGet(statKey);
+    // A scoped answer is not kept: a save in the district clears only the
+    // saver's keys, and the lead must see it at once. The rows themselves come
+    // from the shared sheet copies, so working it out again is quick.
+    var statHit = scope ? null : cGet(statKey);
     if (statHit) return statHit;
 
     var ss  = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -304,7 +424,13 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
     var userRole     = emp ? (emp.role     || 'Field') : 'Field';
     // activeDistrict (from the switcher) overrides the user's primary when filtering
     var userDistrict = (activeDistrict || (emp ? emp.district : '') || '').toString();
-    var isState      = allDistricts || (userRole === 'State');
+    var isState      = !scope && (allDistricts || (userRole === 'State'));
+    var offBlocks = (scope && scope.blocks) ? officerBlockMap_() : null;   // email -> officer's block(s)
+    function keepRow(dist, rowEmail, skBlock) {
+      if (scope) return inViewScope_(scope, dist, rowEmail, skBlock,
+                                     offBlocks ? offBlocks[(rowEmail || '').toString().trim().toLowerCase()] : '');
+      return isState || normDist_(dist) === normDist_(userDistrict);
+    }
 
     // ── Plan Meetings ──────────────────────────────────────────
     var planSheet = ss.getSheetByName(MEETINGS_SHEET);
@@ -313,17 +439,31 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
     var distMap = {};   // district → {total,conducted,planned,cancelled,postponed}
     var typeMap = {};
     var purpMap = {};
+    var deptMap = {}, deptNone = 0;   // department → {total,conducted}; meetings without one
     var monthMap= {};   // "MMM YYYY" → conducted count
+    // A meeting is counted in the month it was held. The plan row
+    // keeps the date it was planned for, so one planned for 30 Nov and held on
+    // 2 Dec was shown under November, and the Overview's month bar did not
+    // match the meetings listed when it is opened. The conducted row's date is
+    // used when there is one (the later row when there are two, as in
+    // getReportData); a plan row without one keeps its own date.
+    var lastRow = {};      // meeting → its last conducted row; a second row is not a second meeting
+    var heldMonth = {}, heldRows = sheetRows_(CONDUCTED_SHEET) || [];
+    for (var hm = 1; hm < heldRows.length; hm++) {
+      var hId = (heldRows[hm][0] || '').toString().trim(), hDate = fmtDateVal(heldRows[hm][13]).split(' ');
+      if (hId && hDate.length === 3) heldMonth[hId] = hDate[1] + ' ' + hDate[2];
+      if (hId) lastRow[hId] = hm;
+    }
 
     for (var i = 1; i < planData.length; i++) {
       var row    = planData[i];
       var dist   = (row[1]  || '').toString().trim();
       var status = (row[13] || 'Planned').toString().trim().toLowerCase();
-      var type   = (row[8]  || '').toString().trim();
+      var type   = meetingTypeOf_(row[8]);
       var purp   = (row[11] || '').toString().trim();
       var dateV  = row[5];
 
-      if (!isState && dist.toUpperCase() !== userDistrict.toUpperCase()) continue;
+      if (!keepRow(dist, row[4], row[COL_PLAN_SKBLOCK - 1])) continue;
 
       var dKey = dist.charAt(0).toUpperCase() + dist.slice(1).toLowerCase();
       if (!distMap[dKey]) distMap[dKey] = {total:0,conducted:0,planned:0,cancelled:0,postponed:0};
@@ -338,8 +478,16 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
 
       if (type) typeMap[type] = (typeMap[type] || 0) + 1;
       if (purp) purpMap[purp] = (purpMap[purp] || 0) + 1;
+      var dept = (row[COL_PLAN_DEPT - 1] || '').toString().trim();
+      if (dept) {
+        if (!deptMap[dept]) deptMap[dept] = { total:0, conducted:0 };
+        deptMap[dept].total++;
+        if (status === 'conducted') deptMap[dept].conducted++;
+      } else deptNone++;
 
-      if (status === 'conducted' && dateV) {
+      var held = status === 'conducted' ? heldMonth[(row[0] || '').toString().trim()] : '';
+      if (held) monthMap[held] = (monthMap[held] || 0) + 1;
+      else if (status === 'conducted' && dateV) {
         var d = new Date(dateV);
         if (!isNaN(d)) {
           var mk = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
@@ -372,6 +520,11 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
     for (var p in purpMap) purpArr.push({name:p, count:purpMap[p]});
     purpArr.sort(function(a,b){ return b.count - a.count; });
 
+    // department array, most conducted first
+    var deptArr = [];
+    for (var dp in deptMap) deptArr.push({ name:dp, total:deptMap[dp].total, conducted:deptMap[dp].conducted });
+    deptArr.sort(function(a,b){ return (b.conducted - a.conducted) || (b.total - a.total) || a.name.localeCompare(b.name); });
+
     // month trend (last 6)
     var monthArr = [];
     for (var m in monthMap) monthArr.push({month:m, count:monthMap[m]});
@@ -390,9 +543,10 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
       for (var ci = 1; ci < cd.length; ci++) {
         var cr      = cd[ci];
         var cdist   = (cr[1]||'').toString().trim();
-        if (!isState && cdist.toUpperCase() !== userDistrict.toUpperCase()) continue;
+        if (!keepRow(cdist, cr[4], cr[COL_CON_SKBLOCK - 1])) continue;
+        if (lastRow[(cr[0] || '').toString().trim()] !== ci) continue;
         var cEmp    = (cr[2] ||'').toString().trim();
-        var cType   = (cr[8] ||'').toString().trim();
+        var cType   = meetingTypeOf_(cr[8]);
         var cStkP   = (cr[10]||'').toString().trim();
         var cMom    = (cr[17]||'').toString().trim();
         if (cEmp)  empSet[cEmp] = true;
@@ -403,9 +557,9 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
       // Reverse pass - collect recent 8
       for (var ri = cd.length - 1; ri >= 1 && recent.length < 8; ri--) {
         var rr    = cd[ri];
-        if (!(rr[0] || '').toString().trim()) continue;   // trailing blank rows are not meetings
+        if (lastRow[(rr[0] || '').toString().trim()] !== ri) continue;   // blank rows and second rows are not meetings
         var rdist = (rr[1]||'').toString().trim();
-        if (!isState && rdist.toUpperCase() !== userDistrict.toUpperCase()) continue;
+        if (!keepRow(rdist, rr[4], rr[COL_CON_SKBLOCK - 1])) continue;
         recent.push({
           meetingId:       (rr[0] ||'').toString(),
           district:        (rr[1] ||'').toString(),
@@ -413,8 +567,9 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
           post:            (rr[3] ||'').toString(),
           stakeholderName: (rr[9] ||'').toString(),
           stakeholderPost: (rr[10]||'').toString(),
+          department:      (rr[COL_CON_DEPT-1]||'').toString(),
           purpose:         (rr[11]||'').toString(),
-          meetingType:     (rr[8] ||'').toString(),
+          meetingType:     meetingTypeOf_(rr[8]),
           conductDate:     fmtDateVal(rr[13])
         });
       }
@@ -434,6 +589,8 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
       districts:           distArr,
       byType:              typeArr,
       byPurpose:           purpArr,
+      byDepartment:        deptArr,
+      deptNotRecorded:     deptNone,
       monthTrend:          monthArr,
       recentConducted:     recent,
       activeEmployees:     Object.keys(empSet).length,
@@ -442,6 +599,7 @@ function getDashboardStats(email, allDistricts, activeDistrict) {
       topStakeholderPost:  topStkPost,
       topStakeholderCount: topStkCount
     };
+    if (scope) { statsResult.scope = scope.names; if (scope.blocks) statsResult.scopeBlocks = scope.blockNames; return statsResult; }
     cPut(statKey, statsResult, C_TTL_LIVE);
     return statsResult;
   } catch(err) {

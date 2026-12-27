@@ -1,6 +1,9 @@
   // ── Success Modal ────────────────────────────────────────────
+  var _justSaved = null;   // a plan whose time has already passed, to record straight away
   function showSuccessModal(meetingId) {
     document.getElementById('success-mtg-id').textContent = 'Meeting ID: ' + meetingId;
+    var cb = document.getElementById('success-conduct-btn');
+    if (cb) cb.style.display = (_justSaved && _justSaved.id === meetingId) ? '' : 'none';
     document.getElementById('success-overlay').style.display = '';
     document.getElementById('success-modal').style.display   = '';
   }
@@ -10,6 +13,27 @@
   }
   function newMeetingFromSuccess()  { closeSuccessModal(); resetForm(); showView('create'); }
   function goToManageFromSuccess()  { closeSuccessModal(); showView('manage'); }
+  // Planned after it happened: open its conduct form at once, with its own day and time.
+  function conductFromSuccess() {
+    var js = _justSaved;
+    closeSuccessModal();
+    if (!js) return;
+    showView('manage');
+    loadManageMeetings(true, function() {
+      var idx = -1;
+      _manageMeetings.forEach(function(m, i) { if (m.meetingId === js.id) idx = i; });
+      if (idx < 0) { showToast('Open it from Manage Meetings in a moment, it is still on its way.'); return; }
+      openActionModal(idx);
+      setModalPhase('conduct');
+      if (js.date <= dayStr()) document.getElementById('c-date').value = js.date;
+      var tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(js.time || '');
+      if (tm) {
+        document.getElementById('ct-h').value  = String(parseInt(tm[1], 10));
+        document.getElementById('ct-m').value  = tm[2];
+        document.getElementById('ct-ap').value = tm[3].toUpperCase();
+      }
+    });
+  }
 
   // ── Toast ────────────────────────────────────────────────────
   // One timer at a time: the timer of an earlier message used to hide a newer

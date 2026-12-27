@@ -59,6 +59,9 @@
     <div class="nav-item" id="nav-list" onclick="showView('list')">
       <span class="nav-icon">📋</span><span>My Meetings</span>
     </div>
+    <div class="nav-item" id="nav-block" onclick="showView('block')" style="display:none;">
+      <span class="nav-icon">🏘️</span><span>Block Meetings</span>
+    </div>
     <div class="nav-item" id="nav-district" onclick="showView('district')" style="display:none;">
       <span class="nav-icon">🏢</span><span>District Meetings</span>
     </div>
@@ -86,7 +89,7 @@
   </div>
   <div class="sidebar-bottom">
     <button class="btn-logout" onclick="logout()">🚪 Logout</button>
-    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.49 &middot; 27 Dec 2026</div>
+    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.50 &middot; 27 Dec 2026</div>
   </div>
 </div>
 
@@ -117,19 +120,17 @@
     <div id="view-create" class="view active">
       <div class="card">
         <div class="card-title">📋 Plan Your Meeting</div>
+        <div id="edit-banner" style="display:none;font-size:13px;line-height:1.5;color:#1E40AF;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 12px;margin-bottom:14px;">
+          <span>✏️ Editing this meeting:</span> <b id="edit-mid"></b>
+          <a href="#" onclick="cancelEdit();return false;" style="color:#7B1010;font-weight:600;margin-left:8px;">Cancel</a>
+        </div>
         <div class="form-section-label">Meeting Type <span class="req">*</span></div>
         <div class="mtg-type-grid">
           <div class="mtg-type-card" data-val="One-on-One" onclick="setMeetingType('One-on-One', this)">
             <div class="mtc-icon">👤</div><div class="mtc-name">One-on-One</div>
           </div>
-          <div class="mtg-type-card" data-val="Group Meeting" onclick="setMeetingType('Group Meeting', this)">
-            <div class="mtc-icon">👥</div><div class="mtc-name">Group Meeting</div>
-          </div>
-          <div class="mtg-type-card" data-val="Joint Visit" onclick="setMeetingType('Joint Visit', this)">
-            <div class="mtc-icon">🤝</div><div class="mtc-name">Joint Visit</div>
-          </div>
-          <div class="mtg-type-card" data-val="Dept. Review" onclick="setMeetingType('Dept. Review', this)">
-            <div class="mtc-icon">📋</div><div class="mtc-name">Dept. Review</div>
+          <div class="mtg-type-card" data-val="Group/Joint Meeting" onclick="setMeetingType('Group/Joint Meeting', this)">
+            <div class="mtc-icon">👥</div><div class="mtc-name">Group/Joint Meeting</div>
           </div>
           <div class="mtg-type-card" data-val="Field Visit" onclick="setMeetingType('Field Visit', this)">
             <div class="mtc-icon">🌾</div><div class="mtc-name">Field Visit</div>
@@ -173,6 +174,14 @@
               <button type="button" class="dur-btn" data-val="Half Day" onclick="setDuration('Half Day', this)">Half Day</button>
               <button type="button" class="dur-btn" data-val="Full Day" onclick="setDuration('Full Day', this)">Full Day</button>
             </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field full">
+            <label>Stakeholder Type (Department) <span class="req">*</span></label>
+            <select id="stakeholderType">
+              <option value="">Select Type / Department</option>
+            </select>
           </div>
         </div>
         <div class="form-row">
@@ -222,7 +231,7 @@
             <label>Meeting Agenda <span class="req">*</span></label>
             <textarea id="meetingAgenda" placeholder="What do you want out of this meeting? For example: ask for block-wise enrolment data, get permission for the Shiksha Rath route"></textarea>
             <div class="char-note" id="cc-meetingAgenda"></div>
-            <div style="margin-top:10px;">
+            <div style="margin-top:10px;" id="docs-row">
               <label style="display:block;margin-bottom:6px;">Meeting Documents <span style="color:#9CA3AF;font-weight:400">(optional)</span>
                 <span style="color:#9CA3AF;font-weight:400;font-size:11px;">PDF / Word / Excel / PPT only - up to 5 files, 5MB each. (Photos go in the Conduct step.)</span>
               </label>
@@ -319,7 +328,8 @@
             </div>
           </div>
           <div id="delete-meeting-row" style="border-top:1px solid #F3F4F6;padding-top:10px;text-align:right;">
-            <button onclick="deleteMeetingRow()" style="background:none;border:1px solid #FECACA;color:#DC2626;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;">Delete Meeting</button>
+            <button onclick="editMeetingRow()" style="background:none;border:1px solid #BFDBFE;color:#1D4ED8;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;margin-right:6px;">✏️ Edit Meeting</button>
+            <button id="delete-meeting-btn" onclick="deleteMeetingRow()" style="background:none;border:1px solid #FECACA;color:#DC2626;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;">Delete Meeting</button>
           </div>
         </div>
 
@@ -385,7 +395,7 @@
           <div class="form-row">
             <div class="field full">
               <label>4. What came out of this meeting? <span class="req">*</span></label>
-              <select id="c-outcome" onchange="syncCommitBox()">
+              <select id="c-outcome" onchange="onOutcomeChange()">
                 <option value="">Select the outcome</option>
                 <option value="Commitment">Commitment, the official agreed to do a specific task</option>
                 <option value="Information">Information or data received</option>
@@ -393,7 +403,9 @@
                 <option value="Courtesy">Introduction or courtesy visit</option>
                 <option value="Awaiting">Issue raised, waiting for their response</option>
                 <option value="Nothing">Nothing concrete yet</option>
+                <option value="Other">Other (please specify)</option>
               </select>
+              <input type="text" id="c-outcome-other" maxlength="300" placeholder="What came out of it, in a few words" style="display:none;margin-top:8px;">
               <div style="font-size:11px;color:#9CA3AF;margin-top:4px;">Answer honestly. A courtesy visit is a normal and useful part of the work, and marking it as one is not a poor result.</div>
             </div>
           </div>
@@ -524,6 +536,7 @@
         <p style="font-size:13px;color:#6B7280;margin-bottom:24px;">This meeting will appear in Manage Meetings.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           <button class="btn-reset" onclick="closeSuccessModal()">Close</button>
+          <button class="btn-submit" id="success-conduct-btn" onclick="conductFromSuccess()" style="display:none;padding:10px 24px;font-size:13px;background:#166534;">✅ It has already happened: record it now</button>
           <button class="btn-submit" onclick="goToManageFromSuccess()" style="padding:10px 24px;font-size:13px;background:#B45309;">⚙️ Manage Meeting</button>
           <button class="btn-submit" onclick="newMeetingFromSuccess()" style="padding:10px 24px;font-size:13px;">+ New Meeting</button>
         </div>
@@ -580,6 +593,9 @@
             <option value="Postponed">Postponed</option>
             <option value="Cancelled">Cancelled</option>
           </select>
+          <select id="dm-block" onchange="dmRender()" style="flex-shrink:0;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Blocks</option>
+          </select>
           <input type="text" id="dm-search" placeholder="Search employee, stakeholder, purpose..." oninput="dmRender()" style="flex:1;">
           <button class="btn-dl" onclick="dmCSV()">&#8595; Download CSV</button>
         </div>
@@ -606,10 +622,15 @@
         <!-- District Filter + Status Filter + Search + Download -->
         <div class="rep-search-bar">
           <div id="sm-district" class="ds-box"></div>
-          <!-- This screen shows conducted meetings only, so a status filter has
-               nothing left to choose between. It stays in the page, hidden,
-               because smRender and smCSV both read its value. -->
-          <select id="sm-status" style="display:none;"><option value=""></option></select>
+          <!-- Every status since Dec 2026: State looks at what is planned too. -->
+          <select id="sm-status" onchange="smRender()" style="flex-shrink:0;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Status</option>
+            <option value="Planned">Planned</option>
+            <option value="Follow-up">Follow-up</option>
+            <option value="Conducted">Conducted</option>
+            <option value="Postponed">Postponed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
           <input type="text" id="sm-search" placeholder="Search district, employee, stakeholder..." oninput="smRender()" style="flex:1;">
           <button class="btn-dl" onclick="smCSV()">&#8595; Download CSV</button>
         </div>

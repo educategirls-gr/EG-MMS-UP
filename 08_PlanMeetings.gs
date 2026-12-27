@@ -34,7 +34,7 @@ function sendMeetingFeedback(session, meetingId, text, reqId) {
   if (text.length > 4000) text = text.substring(0, 4000);
 
   var role = (session.role || '').toString();
-  if (role !== 'State' && role !== 'Zone') return { success:false, message:'FORBIDDEN' };
+  if (role !== 'State' && role !== 'Zone' && role !== 'District') return { success:false, message:'FORBIDDEN' };
 
   var cd = sheetRows_(CONDUCTED_SHEET) || [];
   var m = null;
@@ -58,6 +58,12 @@ function sendMeetingFeedback(session, meetingId, text, reqId) {
   if (role === 'Zone') {
     var mine = findZoneKey_((session.zone || '').toString());
     if (!mine || districtToZone_(m.district) !== mine) return { success:false, message:'FORBIDDEN' };
+  }
+
+  // A district lead may write about meetings in their own districts.
+  if (role === 'District') {
+    var myDs = (session.districts && session.districts.length) ? session.districts : [session.district];
+    if (!myDs.some(function(d) { return normDist_(d) === normDist_(m.district); })) return { success:false, message:'FORBIDDEN' };
   }
 
   var from = (session.name || session.email || 'A colleague').toString();
@@ -109,6 +115,20 @@ function sendMeetingFeedback(session, meetingId, text, reqId) {
 // ------------------------------------------------------------
 //  MEETINGS - SAVE
 // ------------------------------------------------------------
+// A meeting may be filed up to a day back: someone is called in,
+// the meeting happens, and it is planned and conducted afterwards. The page
+// offers nothing earlier; this stops a date typed or sent by hand.
+var PLAN_DATE_MSG = 'A meeting can be planned at most one day back. Please check the date.';
+function planDateAllowed_(d) {
+  var s = (d || '').toString().trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return true;   // not the form's own format: left to the other checks
+  // Apps Script runs dates in the script's time zone, so the local parts are
+  // the day in India.
+  var y = new Date(Date.now() - 86400000);
+  var yesterday = y.getFullYear() + '-' + ('0' + (y.getMonth() + 1)).slice(-2) + '-' + ('0' + y.getDate()).slice(-2);
+  return s >= yesterday;
+}
+
 function saveMeeting(data) {
   try {
     // Re-verify employee is still active before saving
@@ -132,6 +152,8 @@ function saveMeeting(data) {
       // plan that did land from being filed twice.
       return { success: false, message: 'BODY_MISSING', missing: req };
     }
+
+    if (!planDateAllowed_(data.meetingDate)) return { success: false, message: PLAN_DATE_MSG };
 
     if (sheetBreakerTripped_()) return { success: false, message: SHEET_BUSY_MSG };
     var ss    = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -181,7 +203,7 @@ function saveMeeting(data) {
       data.meetingDate  || '',  // F  Meeting Date
       data.meetingTime  || '',  // G  Meeting Time
       data.duration     || '',  // H  Duration
-      data.meetingType  || '',  // I  Meeting Type
+      meetingTypeOf_(data.meetingType),  // I  Meeting Type
       data.adhikariName || '',  // J  Stakeholder Name
       data.adhikariPost || '',  // K  Stakeholder Post
       data.purpose      || '',  // L  Meeting Purpose
@@ -206,6 +228,7 @@ function saveMeeting(data) {
       if (!sheet.getRange(1, COL_PLAN_SKBLOCK).getValue()) sheet.getRange(1, COL_PLAN_SKBLOCK).setValue('Stakeholder Block');
       sheet.getRange(newRow, COL_PLAN_SKBLOCK).setValue(data.adhikariBlock);
     }
+    if (data.department) putLateCol_(sheet, newRow, COL_PLAN_DEPT, 'Department', data.department);
 
     // ── Colleague email notification ──────────────────────────
     if (data.colleagueName && data.colleagueName.trim()) {
@@ -287,6 +310,7 @@ function getMyMeetings(email) {
           adhikariName: (sheetData[i][9]  || '').toString(),  // J
           adhikariPost: (sheetData[i][10] || '').toString(),  // K
           adhikariBlock: (sheetData[i][COL_PLAN_SKBLOCK-1] || '').toString(),  // X
+          department:   (sheetData[i][COL_PLAN_DEPT-1] || '').toString(),     // Y
           purpose:      (sheetData[i][11] || '').toString(),  // L
           agenda:       (sheetData[i][12] || '').toString(),  // M
           status:       (sheetData[i][13] || '').toString(),  // N

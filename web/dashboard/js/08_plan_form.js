@@ -37,8 +37,10 @@
     // answer (Sheets not answering) leaves them as they are.
     var srvPosts    = (data && data.stakeholders && data.stakeholders.length) ? data.stakeholders : null;
     var srvPurposes = (data && data.purposes && data.purposes.length) ? data.purposes : null;
-    if (srvPurposes) purposesStore(srvPurposes);
-    fillPostPurpose(srvPosts, srvPurposes);
+    var srvDepts    = (data && data.departments && data.departments.length) ? data.departments : null;
+    if (srvPurposes) listStore_(PURPOSES_KEY, srvPurposes);
+    if (srvDepts)    listStore_(DEPARTMENTS_KEY, srvDepts);
+    fillPlanLists(srvPosts, srvPurposes, srvDepts);
     bindPlanDraft();
     restorePlanDraftOnce();
   }
@@ -187,7 +189,7 @@
   // The AM/PM box is the usual one people miss, because the hour and minute
   // beside it look complete.
   function markFields(ids) {
-    ['meetingDate','mt-h','mt-m','mt-ap','adhikariPost','adhikariName','meetingPurpose','meetingAgenda']
+    ['meetingDate','mt-h','mt-m','mt-ap','stakeholderType','adhikariPost','adhikariName','meetingPurpose','meetingAgenda']
       .forEach(function(id) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -221,6 +223,9 @@
     function need(ok, label, ids) { if (!ok) { missing.push(label); badIds = badIds.concat(ids); } }
     need(date,     'Meeting Date', ['meetingDate']);
     need(time,     'Meeting Time (choose hour, minute and AM/PM)', ['mt-h','mt-m','mt-ap']);
+    // required only when there is a list; an empty one must never block planning
+    need(v('stakeholderType') || document.getElementById('stakeholderType').options.length <= 1,
+         'Stakeholder Type (Department)', ['stakeholderType']);
     need(apost,    'Stakeholder Post', ['adhikariPost']);
     need(aname,    'Stakeholder Name', ['adhikariName']);
     need(purpose2, 'Meeting Purpose', ['meetingPurpose']);
@@ -240,10 +245,11 @@
       block: SESSION.block, designation: SESSION.designation || SESSION.role,
       meetingDate: date, meetingTime: time, duration: selectedDuration,
       meetingType: selectedMeetingType, adhikariName: aname, adhikariPost: apost,
-      adhikariBlock: v('adhikariBlock'),
+      adhikariBlock: v('adhikariBlock'), department: v('stakeholderType'),
       purpose: purpose2, agenda: agenda,
       colleagueName: v('colleagueName'), colleaguePost: v('colleaguePost')
     };
+    if (EDIT_MID) { data.meetingId = EDIT_MID; loading(true); doUpdateMeeting(data); return; }
     // Collect optional meeting documents
     var docInput = document.getElementById('meetingDocs');
     var docFiles = (docInput && docInput.files) ? Array.prototype.slice.call(docInput.files) : [];
@@ -275,6 +281,10 @@
       if (res.success) {
         invalidateFrontCache();
         if (res.duplicate) showToast('This plan was already saved, so it was not filed a second time.');
+        // Its time has already passed: it was planned after the meeting, so offer to record it now.
+        var st = new Date(data.meetingDate + 'T00:00:00'), tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(data.meetingTime || '');
+        if (tm) st.setHours((parseInt(tm[1], 10) % 12) + (/pm/i.test(tm[3]) ? 12 : 0), parseInt(tm[2], 10));
+        _justSaved = (st.getTime() < Date.now()) ? { id: res.meetingId, date: data.meetingDate, time: data.meetingTime } : null;
         showSuccessModal(res.meetingId);
         resetForm();
       } else if (res.message === 'ACCESS_REVOKED') {

@@ -43,7 +43,7 @@
   </div>
   <div class="sidebar-footer">
     EG GR Meeting Management System, <span class="state-name"></span><br>Powered by Google Workspace
-    <br><span style="opacity:.7;">Version 1.49 &middot; 27 Dec 2026</span>
+    <br><span style="opacity:.7;">Version 1.50 &middot; 27 Dec 2026</span>
   </div>
 </div>
 
@@ -61,6 +61,7 @@
       <div class="tb-sub"   id="topbar-sub"><span class="state-name"></span>: organisation-wide meeting summary</div>
     </div>
     <div class="topbar-right">
+      <span id="scope-note" style="display:none;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,0.18);padding:5px 10px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;"></span>
       <span id="snap-note" style="display:none;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,0.18);padding:5px 10px;border-radius:20px;white-space:nowrap;"></span>
       <span class="tb-badge">📅 <span id="top-date"></span></span>
       <button class="btn-refresh" onclick="refreshData()">&#x21BA;<span class="btn-refresh-txt"> Refresh</span></button>
@@ -80,6 +81,7 @@
 
       <div id="ov-content" style="display:none;">
 
+        <div class="dd-hint">&#128073; Tap any number, bar or row to see the meetings behind it.</div>
         <!-- KPI Row 1: Core Metrics -->
         <div class="section-label">Core Metrics</div>
         <div class="kpi-grid" id="ov-kpi" style="margin-bottom:16px;"></div>
@@ -118,6 +120,12 @@
           </div>
         </div>
 
+        <!-- The same post sits in several departments, so this is the office-level view -->
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title">Meetings by Department<span class="card-title-line"></span></div>
+          <div id="ov-depts" style="overflow-x:auto;"></div>
+        </div>
+
         <div class="card">
           <div class="card-title">Recently Conducted Meetings<span class="card-title-line"></span></div>
           <div id="ov-recent" style="overflow-x:auto;"></div>
@@ -140,6 +148,9 @@
           <select id="rp-month-sel" class="rp-sel" onchange="applyReportFilters()">
             <option value="">All Months</option>
           </select>
+          <select id="rp-dept-sel" class="rp-sel" onchange="applyReportFilters()">
+            <option value="">All Departments</option>
+          </select>
           <div id="rp-sel-loading" style="display:none;color:#9CA3AF;font-size:13px;font-weight:600;">
             <span class="spinner" style="width:18px;height:18px;border-width:2px;vertical-align:middle;margin-right:6px;"></span>Loading…
           </div>
@@ -155,12 +166,19 @@
 
         <!-- District KPI row -->
         <div class="section-label" id="rp-dist-label"></div>
+        <div class="dd-hint">&#128073; Tap any number to see the meetings behind it.</div>
         <div id="rp-kpi" class="kpi-grid" style="margin-bottom:18px;"></div>
 
         <!-- Block-wise breakdown (shown when a district is selected, all blocks) -->
         <div class="card" id="rp-byblock-card" style="margin-bottom:18px;display:none;">
-          <div class="card-title">Block-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(click a block to drill down)</span><span class="card-title-line"></span></div>
+          <div class="card-title">Block-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(tap a block to filter the page, or a number to see its meetings)</span><span class="card-title-line"></span></div>
           <div id="rp-byblock" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
+        </div>
+
+        <!-- Department-wise breakdown: every meeting in the selection, by the official's department -->
+        <div class="card" id="rp-bydept-card" style="margin-bottom:18px;display:none;">
+          <div class="card-title">Department-wise Meeting Breakdown <span style="font-weight:400;color:#9CA3AF;text-transform:none;letter-spacing:0;font-size:11px;">(tap a department to filter the page, or a number to see its meetings)</span><span class="card-title-line"></span></div>
+          <div id="rp-bydept" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
         </div>
 
         <!-- Post-wise breakdown -->
@@ -207,6 +225,7 @@
       <div id="pf-kpi" class="kpi-grid" style="margin-bottom:18px;"></div>
 
       <div class="section-label" id="pf-label"></div>
+      <div class="dd-hint">&#128073; Tap any number or row to see the meetings behind it.</div>
 
       <!-- By Designation summary (designation → meetings) - click a row for details -->
       <div class="card" style="margin-bottom:18px;">
@@ -245,6 +264,9 @@
           <select id="rel-block" onchange="renderRelations()">
             <option value="">All Blocks</option>
           </select>
+          <select id="rel-dept" onchange="renderRelations()">
+            <option value="">All Departments</option>
+          </select>
           <select id="rel-status" onchange="renderRelations()">
             <option value="">All Offices</option>
             <option value="cold">Gone quiet only</option>
@@ -256,6 +278,7 @@
         </div>
         <div style="font-size:12px;color:#9CA3AF;margin-top:10px;">
           Tracked by office rather than by person, since officials get transferred. Reads the full meeting history.
+          <br>&#128073; Tap any number or office to see the meetings behind it.
         </div>
       </div>
 
@@ -283,15 +306,23 @@
 
     </div>
 
-    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.49 &middot; 27 Dec 2026</div>
+    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.50 &middot; 27 Dec 2026</div>
 
   </div><!-- /content-area -->
 </div><!-- /main-content -->
+
+<!-- Drill-down from the Overview: the meetings behind a number (see ddOpen) -->
+<div id="dd-ov" class="dd-ov"></div>
+<div id="dd-panel" class="dd-panel" role="dialog" aria-modal="true" aria-label="The meetings behind this number">
+  <div class="dd-head"><div id="dd-crumbs" class="dd-crumbs"></div><button type="button" class="dd-x" id="dd-x" aria-label="Close">&times;</button></div>
+  <div id="dd-body" class="dd-body"></div>
+</div>
 
 <script>
 <!-- @include js/01_setup.js -->
 <!-- @include js/02_data.js -->
 <!-- @include js/03_overview.js -->
+<!-- @include js/04_drill_down.js -->
 <!-- @include js/05_stakeholders.js -->
 <!-- @include js/06_district_reports.js -->
 <!-- @include js/07_team_performance.js -->

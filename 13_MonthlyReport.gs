@@ -143,6 +143,7 @@ function getMonthlyReport(session, monthParam) {
     function tally(list, key){ var o={}; list.forEach(function(m){ var k=(m[key]||'-').toString().trim()||'-'; o[k]=(o[k]||0)+1; }); return Object.keys(o).map(function(k){ return { name:k, count:o[k] }; }).sort(function(a,b){ return b.count-a.count; }).slice(0,6); }
     var byPurpose = tally(conducted, 'purpose');
     var byStakeholder = tally(conducted, 'stakeholderPost');
+    var byDepartment = tally(conducted.filter(function(m){ return (m.department||'').toString().trim(); }), 'department');
 
     // ── Outcomes ──
     // Every report so far counts activity: how many meetings happened. This
@@ -266,7 +267,7 @@ function getMonthlyReport(session, monthParam) {
               distsActive:Object.keys(distsActive).length, distsInScope:Object.keys(distsScope).length,
               pending:pending, govtMom:govtMom },
       breakdown: breakdown,
-      byPurpose: byPurpose, byStakeholder: byStakeholder,
+      byPurpose: byPurpose, byStakeholder: byStakeholder, byDepartment: byDepartment,
       relationships: relationships, outcomes: outcomes,
       zeroAreas: zeroAreas, attention: attention,
       narrative: { ai:false, summary:summary, highlights:highlights, recommendations:recs }

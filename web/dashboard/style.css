@@ -255,7 +255,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Meeting type cards */
-    .mtg-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; margin-bottom: 4px; }
+    .mtg-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 190px)); gap: 10px; margin-bottom: 4px; }
     .mtg-type-card { border: 2px solid #E5E7EB; border-radius: 10px; padding: 14px 8px; text-align: center; cursor: pointer; background: #fff; transition: all 0.15s; }
     .mtg-type-card:hover   { border-color: #7B1010; background: #FEF2F2; }
     .mtg-type-card.selected { border-color: #7B1010; background: #FEF2F2; box-shadow: 0 0 0 3px rgba(123,16,16,0.13); }

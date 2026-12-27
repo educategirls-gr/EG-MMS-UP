@@ -112,7 +112,7 @@ ok('box hides for any other outcome', els['c-commit-box'].style.display === 'non
 
 ok('payload sends the two only for Commitment', /commitWhat: outcome === 'Commitment' \? readCommitment\(outcome, date\)\.what : ''/.test(page));
 ok('kept in the draft like the other boxes', /_DRAFT_FIELDS = \[[^\]]*'c-commit-what','c-commit-due'/.test(page));
-ok('cleared when the window opens, shown again for a restored draft', /restoreConductDraft\(m\.meetingId\);\s*syncCommitBox\(\);/.test(page) && /_cw\.value = ''/.test(page));
+ok('cleared when the window opens, shown again for a restored draft', /restoreConductDraft\(m\.meetingId\);\s*onOutcomeChange\(true\);/.test(page) && /_cw\.value = ''/.test(page));
 
 // every new English string has its Hindi line
 ['Commitment, the official agreed to do a specific task', 'What exactly will the official do?',

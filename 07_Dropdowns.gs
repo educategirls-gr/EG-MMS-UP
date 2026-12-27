@@ -64,6 +64,58 @@ function PURPOSE_seedFallback() {
   return list.length;
 }
 
+// The same name typed twice in a list sheet would show twice in the dropdown.
+// The sheet is left as the team wrote it; the copy keeps the first one.
+function uniqList_(list) {
+  var seen = {}, out = [];
+  list.forEach(function(v) { var k = v.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(v); } });
+  return out;
+}
+// ── Departments, read the same way ───────────────────────────────────────
+// The "Departments" tab, column A under its header, with a copy in Script
+// Properties. (UP's "Stakeholder Type " tab holds posts, and nothing reads it.)
+var DEPTS_KEY = 'DEPTS_MIRROR';
+function deptsRead_() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('EG_DEPTS');
+  if (cached) { try { return JSON.parse(cached); } catch (e) {} }
+  var copy = null;
+  try { copy = JSON.parse(PropertiesService.getScriptProperties().getProperty(DEPTS_KEY) || 'null'); } catch (e2) {}
+  if (copy && copy.length) {
+    try { cache.put('EG_DEPTS', JSON.stringify(copy), 600); } catch (e3) {}
+    return copy;
+  }
+  var list = deptsReadFromSheet_();
+  if (!list) return [];
+  deptsWrite_(list);
+  return list;
+}
+function deptsReadFromSheet_() {
+  try {
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var ws = ss.getSheetByName('Departments');
+    if (!ws) return null;
+    var d = ws.getDataRange().getValues(), out = [];
+    for (var i = 1; i < d.length; i++) { if (d[i][0]) out.push(d[i][0].toString().trim()); }
+    return uniqList_(out);
+  } catch (e) { return null; }
+}
+function deptsWrite_(list) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(DEPTS_KEY, JSON.stringify(list));
+    CacheService.getScriptCache().put('EG_DEPTS', JSON.stringify(list), 600);
+    return list.length;
+  } catch (e) { return 0; }
+}
+// Editor helper: refresh the department copy after editing the Departments tab.
+function DEPT_refresh() {
+  var list = deptsReadFromSheet_();
+  if (!list) { Logger.log('Could not read the Departments sheet - Sheets is not answering. Try again in a minute.'); return 0; }
+  deptsWrite_(list);
+  Logger.log('Department copy refreshed: ' + list.length + ' departments.' + String.fromCharCode(10) + list.join(', '));
+  return list.length;
+}
+
 function getDropdownData(email) {
   // Re-verify access on every page load
   if (email && !getEmployeeByEmail(email.trim().toLowerCase())) {
@@ -84,6 +136,7 @@ function getDropdownData(email) {
   // took the whole Plan Meeting form down with it, including the posts, which
   // are not even stored in a sheet.
   var purposes = purposesRead_();
+  var departments = deptsRead_();
 
   // Blocks per district, so the plan form can offer the block a block-level
   // official actually sits in. Built from the sign-in copy rather than by
@@ -94,7 +147,10 @@ function getDropdownData(email) {
   try {
     var _mir = empMirrorRead_() || {};
     var _emps = [];
-    for (var _k in _mir) _emps.push(_mir[_k]);
+    for (var _k in _mir) {
+      if (_mir[_k].areas) _mir[_k].areas.forEach(function(a) { _emps.push({ district: a[0], block: a[1] }); });
+      else _emps.push(_mir[_k]);
+    }
     _emps.forEach(function(e) {
       var d = (e.district || '').toString().trim();
       var b = (e.block || '').toString().trim();
@@ -142,7 +198,7 @@ function getDropdownData(email) {
     if (metBefore.length > 600) metBefore.length = 600;
   } catch (mbe) { metBefore = []; }
 
-  return { stakeholders: stakeholders, purposes: purposes,
+  return { stakeholders: stakeholders, purposes: purposes, departments: departments,
            blocksByDistrict: blocksByDistrict, metBefore: metBefore };
 }
 

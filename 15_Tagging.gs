@@ -395,6 +395,8 @@ function archiveDeleted_(header, rows, by, reason) {
   if (!sh.getRange(1, 1).getValue()) {
     sh.getRange(1, 1, 1, width).setValues([['Deleted At', 'Deleted By', 'Reason'].concat(header)]).setFontWeight('bold');
     sh.setFrozenRows(1);
+  } else if (!sh.getRange(1, width).getValue() && header[header.length - 1]) {
+    sh.getRange(1, width).setValue(header[header.length - 1]);   // a column the plan sheet got later
   }
   var now = new Date().toLocaleString('en-IN');
   var out = rows.map(function(r) {

@@ -8,7 +8,7 @@
   // Attached files are deliberately not kept, for the same reason photos are
   // not: they do not fit in browser storage. The restore line says so.
   var _PLAN_FIELDS = ['plan-district','meetingDate','mt-h','mt-m','mt-ap',
-                      'adhikariPost','otherPost','adhikariName','adhikariBlock',
+                      'stakeholderType','adhikariPost','otherPost','adhikariName','adhikariBlock',
                       'meetingPurpose','otherPurpose','meetingAgenda',
                       'colleagueName','colleaguePost'];
 
@@ -22,6 +22,7 @@
     el.style.display = html ? 'block' : 'none';
   }
   function savePlanDraft() {
+    if (EDIT_MID) return;   // an edit is not a new plan to keep
     var d = {};
     _PLAN_FIELDS.forEach(function(id){ var el = document.getElementById(id); if (el) d[id] = el.value; });
     d._type = selectedMeetingType;
@@ -66,7 +67,14 @@
     var d = null;
     try { d = JSON.parse(localStorage.getItem(planDraftKey()) || 'null'); } catch (e) { d = null; }
     if (!d) return;
-
+    fillPlanForm(d);
+    planDraftNote('<div style="margin-top:10px;font-size:12px;line-height:1.5;color:#1E40AF;' +
+      'background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:9px 11px;">' +
+      'Picked up where you left off. Any files you had attached need choosing again. ' +
+      '<a href="#" onclick="discardPlanDraft();return false;" style="color:#7B1010;font-weight:600;">Start fresh</a></div>');
+  }
+  // The plan form filled from a draft, or from a meeting being edited.
+  function fillPlanForm(d) {
     function put(id) { var el = document.getElementById(id); if (el && d[id]) el.value = d[id]; }
 
     put('plan-district');
@@ -79,15 +87,17 @@
     put('meetingDate'); put('mt-h'); put('mt-m'); put('mt-ap');
     // onPostChange clears the Other box whenever the post is not Other, so the
     // post has to be settled before the Other box is filled. Same for purpose.
+    put('stakeholderType');
     put('adhikariPost');    onPostChange();    put('otherPost');
     put('meetingPurpose');  onPurposeChange(); put('otherPurpose');
     put('adhikariName'); put('meetingAgenda');
     put('colleagueName'); put('colleaguePost');
 
     if (d._type) {
-      selectedMeetingType = d._type;
+      // A draft or meeting from before the types were merged comes back as Group/Joint.
+      if (/^(Group Meeting|Joint Visit|Dept\. Review)$/.test(d._type)) d._type = 'Group/Joint Meeting';
       var tc = document.querySelector('.mtg-type-card[data-val="' + d._type + '"]');
-      if (tc) tc.classList.add('selected');
+      if (tc) { selectedMeetingType = d._type; tc.classList.add('selected'); }
     }
     if (d._dur) {
       selectedDuration = d._dur;
@@ -99,11 +109,81 @@
     // to be nudged by hand.
     if (typeof paintAllCharNotes === 'function') paintAllCharNotes();
     if (typeof paintMetLine === 'function') paintMetLine();
+  }
 
-    planDraftNote('<div style="margin-top:10px;font-size:12px;line-height:1.5;color:#1E40AF;' +
-      'background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:9px 11px;">' +
-      'Picked up where you left off. Any files you had attached need choosing again. ' +
-      '<a href="#" onclick="discardPlanDraft();return false;" style="color:#7B1010;font-weight:600;">Start fresh</a></div>');
+  // ── Edit a meeting not yet held ─────────────────
+  // The plan form, filled with the meeting; Save sends updateMeeting. Files
+  // already attached stay as they are, so the documents box is hidden.
+  var EDIT_MID = '';
+  function hasOption(sel, val) {
+    return !!sel && Array.prototype.some.call(sel.options, function(o) { return o.value === val; });
+  }
+  function keepOption(id, val) {
+    var sel = document.getElementById(id);
+    if (!sel || !val || hasOption(sel, val)) return;
+    var o = document.createElement('option'); o.value = o.textContent = val; sel.appendChild(o);
+  }
+  function draftFromMeeting(m) {
+    var d = { 'plan-district': m.district, adhikariBlock: m.adhikariBlock, stakeholderType: m.department,
+              adhikariName: m.adhikariName, meetingAgenda: m.agenda,
+              colleagueName: m.colleagueName, colleaguePost: m.colleaguePost, _type: m.type, _dur: m.duration };
+    var ts = toTs(m.date); if (ts) d.meetingDate = dayStr(new Date(ts));
+    var tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(m.meetingTime || '');
+    if (tm) { d['mt-h'] = String(parseInt(tm[1], 10)); d['mt-m'] = tm[2]; d['mt-ap'] = tm[3].toUpperCase(); }
+    if (hasOption(document.getElementById('adhikariPost'), m.adhikariPost)) d.adhikariPost = m.adhikariPost;
+    else if (m.adhikariPost) { d.adhikariPost = 'Other'; d.otherPost = m.adhikariPost; }
+    if (hasOption(document.getElementById('meetingPurpose'), m.purpose)) d.meetingPurpose = m.purpose;
+    else if (m.purpose) { d.meetingPurpose = 'Other'; d.otherPurpose = m.purpose; }
+    return d;
+  }
+  function editMeetingRow() {
+    var m = _manageMeetings[MODAL_IDX];
+    if (!m) return;
+    closeActionModal();
+    showView('create');
+    EDIT_MID = m.meetingId;
+    resetForm(true);
+    // What the meeting says stays on the form even when a list no longer has it.
+    keepOption('plan-district', m.district);
+    keepOption('stakeholderType', m.department);
+    fillPlanForm(draftFromMeeting(m));
+    if (m.adhikariBlock) {   // after the block list has followed the district
+      keepOption('adhikariBlock', m.adhikariBlock);
+      document.getElementById('adhikariBlock').value = m.adhikariBlock;
+      _pendingBlock = '';
+    }
+    planDraftNote('');
+    document.getElementById('edit-mid').textContent = m.meetingId + ' (' + m.adhikariName + ', ' + m.date + ')';
+    document.getElementById('edit-banner').style.display = '';
+    var dr = document.getElementById('docs-row'); if (dr) dr.style.display = 'none';
+    document.getElementById('btn-submit').textContent = 'Save Changes';
+    document.getElementById('topbar-title').textContent = 'Edit Meeting';
+    var _mc = document.querySelector('.main-content'); if (_mc) _mc.scrollTop = 0;
+  }
+  function exitEdit() {
+    EDIT_MID = '';
+    document.getElementById('edit-banner').style.display = 'none';
+    var dr = document.getElementById('docs-row'); if (dr) dr.style.display = '';
+    document.getElementById('btn-submit').textContent = 'Save Meeting Plan';
+    resetForm(true);
+    restorePlanDraft();
+  }
+  function cancelEdit() { exitEdit(); showView('manage'); }
+  function doUpdateMeeting(data) {
+    gasPost('updateMeeting', data, function(res) {
+      loading(false);
+      if (res.success) {
+        invalidateFrontCache();
+        exitEdit();
+        showView('manage');
+        loadManageMeetings(true);
+        showToast('Meeting updated.');
+      } else if (res.message === 'ACCESS_REVOKED') {
+        forceLogout('Your access has been revoked.');
+      } else {
+        err('Error: ' + res.message);
+      }
+    }, function(e) { loading(false); err('Error: ' + e.message); });
   }
   function bindPlanDraft() {
     _PLAN_FIELDS.forEach(function(id) {

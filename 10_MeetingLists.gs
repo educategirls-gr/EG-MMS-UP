@@ -1,3 +1,42 @@
+// ── Block Meetings: what a block officer sees ──────────────
+// People in a block see every meeting in their own block, of every
+// type and status. A meeting is in a block when the official sits there
+// (Stakeholder Block) or when the officer who holds it works there.
+function blockKey_(b) { return (b || '').toString().trim().toUpperCase().replace(/\s+/g, ' '); }
+function blockSet_(s) {
+  var o = {};
+  (s || '').toString().split(',').forEach(function(x) { var k = blockKey_(x); if (k) o[k] = 1; });
+  return o;
+}
+function officerBlockMap_() {
+  var map = empMirrorRead_() || {}, out = {};
+  for (var em in map) out[em.toLowerCase()] = empBlocks_(map[em]);
+  return out;
+}
+// What the page gets: the list, and the names of the blocks it covers.
+function blockMeetingsFor_(session) {
+  var me = getEmployeeByEmail((session && session.email || '').toString().trim().toLowerCase()) || session || {};
+  return { success: true, blocks: empBlocks_(me).split(',').map(function(b) { return b.trim(); }).filter(String),
+           meetings: getBlockAllMeetings(session) };
+}
+function getBlockAllMeetings(session) {
+  var me = getEmployeeByEmail((session && session.email || '').toString().trim().toLowerCase()) || session || {};
+  var mine = blockSet_(empBlocks_(me));
+  if (!Object.keys(mine).length) return [];
+  var ds = empDistricts_(me);
+  var out = [], seen = {};
+  ds.forEach(function(d) {
+    if (!d) return;
+    var list = getDistrictAllMeetings(d);
+    (Array.isArray(list) ? list : []).forEach(function(m) {
+      var inBlock = mine[blockKey_(m.block)] || Object.keys(blockSet_(m.officerBlock)).some(function(b) { return mine[b]; });
+      var key = m.meetingId + '|' + m.status;
+      if (inBlock && !seen[key]) { seen[key] = 1; out.push(m); }
+    });
+  });
+  return out;
+}
+
 // ------------------------------------------------------------
 //  ACTIONED MEETINGS - for My Meetings view
 //  Reads Conducted + Cancelled sheets (Postponed stays in Plan Meetings)
@@ -231,6 +270,10 @@ function getDistrictAllMeetings(district) {
   try {
     var distL    = district.trim().toLowerCase();
     var cacheKey = 'distMtg_' + distL;
+    // Each row says which block the official sits in and which block(s) the
+    // officer works in, for the block filter and Block Meetings.
+    var _offMap = officerBlockMap_();
+    function offB(email) { return _offMap[(email || '').toString().trim().toLowerCase()] || ''; }
     var hit      = cGet(cacheKey);
     if (hit) return hit;
 
@@ -257,7 +300,8 @@ function getDistrictAllMeetings(district) {
           colleagueName:(pd[i][17] || '').toString(),
           colleaguePost:(pd[i][18] || '').toString(),
           status: st, conductDate: '', keyPoints: '', photoLink: '', momLink: '',
-          reason: st === 'Postponed' ? (pd[i][16] || '').toString() : ''
+          reason: st === 'Postponed' ? (pd[i][16] || '').toString() : '',
+          block: (pd[i][COL_PLAN_SKBLOCK-1] || '').toString().trim(), officerBlock: offB(pd[i][4])
         });
       }
     }
@@ -283,7 +327,8 @@ function getDistrictAllMeetings(district) {
           momLink:      (cd[i][17] || '').toString(),
           colleagueName:(cd[i][18] || '').toString(),
           colleaguePost:(cd[i][19] || '').toString(),
-          status: 'Conducted', reason: ''
+          status: 'Conducted', reason: '',
+          block: (cd[i][COL_CON_SKBLOCK-1] || '').toString().trim(), officerBlock: offB(cd[i][4])
         });
       }
     }
@@ -314,7 +359,7 @@ function getDistrictAllMeetings(district) {
           colleagueName:(xc[i][13] || '').toString(),
           colleaguePost:(xc[i][14] || '').toString(),
           keyPoints:'', photoLink:'', momLink:'',
-          status: 'Cancelled'
+          status: 'Cancelled', block: '', officerBlock: offB(xc[i][4])
         });
       }
     }

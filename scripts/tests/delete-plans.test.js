@@ -150,7 +150,7 @@ ok('an unknown meeting: not found', S.deleteMeeting('NOPE', RAVI).message === 'M
 
 // ── page ──
 ok('the Field-only hiding is gone', page.indexOf("if (_delRow) _delRow.style.display = 'none';\n    }") < 0);
-ok('Delete shows only for a meeting that is still a plan', /_delRow\.style\.display = \(!m\.status \|\| m\.status === 'Planned' \|\| m\.status === 'Follow-up'\) \? '' : 'none';/.test(page));
+ok('Delete shows only for a meeting that is still a plan', /var _plan = !m\.status \|\| m\.status === 'Planned' \|\| m\.status === 'Follow-up';/.test(page) && /getElementById\('delete-meeting-btn'\)\.style\.display = _plan \? '' : 'none'/.test(page));
 ok('Hindi for the two new refusals', page.indexOf("'You can delete only your own meetings.':") > 0 && page.indexOf("'Only a meeting that is still planned can be deleted.':") > 0);
 ok('no em dash anywhere', gs.indexOf(String.fromCharCode(8212)) < 0 && page.indexOf(String.fromCharCode(8212)) < 0);
 global.Date = RealDate;

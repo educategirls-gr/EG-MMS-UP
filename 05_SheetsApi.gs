@@ -211,7 +211,7 @@ function EMP_refreshViaApi(tabName) {
       var d = x.toString().trim();
       if (d && districts.map(function(z){ return z.toLowerCase(); }).indexOf(d.toLowerCase()) === -1) districts.push(d);
     });
-    map[em] = {
+    empKeep_(map, em, {
       district:    primaryDist,
       districts:   districts,
       block:       (r[1] || '').toString().trim(),
@@ -220,7 +220,7 @@ function EMP_refreshViaApi(tabName) {
       email:       (r[4] || '').toString().trim(),
       role:        normalizeRole_(r[5]),
       zone:        (r[6] || '').toString().trim()
-    };
+    });
     n++;
   }
   if (!n) { Logger.log('Read the tab but found no email addresses in column E. Tab: ' + tabName); return 0; }

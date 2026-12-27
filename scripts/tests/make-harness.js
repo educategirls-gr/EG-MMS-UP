@@ -8,8 +8,11 @@ const src = fs.readFileSync('docs/dashboard.html', 'utf8');
 
 const STUB = `<script>
 (function(){
-  var FAKE = { name:'Test Lead', email:'test.lead@example.org', role:'State', designation:'State Lead',
-               district:'UNNAO', districts:['UNNAO'], token:'fake' };
+  // ?role=District or ?role=Field looks at the page as that role
+  var ROLE = (/[?&]role=(\\w+)/.exec(location.search) || [])[1] || 'State';
+  var FAKE = { name:'Test Lead', email:'test.lead@example.org', role:ROLE, designation:ROLE + ' Lead',
+               district:'UNNAO', districts:['UNNAO'], block: ROLE === 'Field' ? 'HASANGANJ' : '', zone: ROLE === 'Zone' ? 'UP ZONE-1' : '', token:'fake' };
+  window.__fakeSession = FAKE;
   var gi = Storage.prototype.getItem, ri = Storage.prototype.removeItem, cl = Storage.prototype.clear;
   Storage.prototype.getItem = function(k){ return k === 'eg_grm_session' ? JSON.stringify(FAKE) : gi.call(this, k); };
   Storage.prototype.removeItem = function(k){ if (/^eg_grm_/.test(k)) return; return ri.call(this, k); };
@@ -20,18 +23,29 @@ const STUB = `<script>
     return x.getDate() + ' ' + M[x.getMonth()] + ' ' + x.getFullYear();
   }
   var PLANNED = [
-    { meetingId:'MTG-001', date:d(-3), meetingTime:'11:00 AM', adhikariName:'Ramesh Kumar', adhikariPost:'BSA', district:'UNNAO', purpose:'Enrollment', status:'Planned' },
+    { meetingId:'MTG-001', date:d(-3), meetingTime:'11:00 AM', adhikariName:'Ramesh Kumar', adhikariPost:'BSA', district:'UNNAO', purpose:'Enrollment', status:'Planned',
+      type:'Joint Visit', duration:'1 hr', agenda:'Ask for the block-wise enrolment data', adhikariBlock:'HASANGANJ', department:'Education Department', colleagueName:'Nigar Yasin', colleaguePost:'District Operational Lead' },
     { meetingId:'MTG-002', date:d(1),  meetingTime:'3:00 PM',  adhikariName:'K.K Singh',    adhikariPost:'BEO', district:'UNNAO', purpose:'Training',   status:'Postponed' }
   ];
+  function L(id, off, status, post, block, officer, ob) {
+    return { meetingId:id, district:'UNNAO', employeeName:officer, designation:'Block Program Officer', date:d(off), conductDate: status === 'Conducted' ? d(off) : '',
+             meetingTime:'11:00 AM', type:'One-on-One', adhikariName:'Official ' + id, adhikariPost:post, purpose:'Enrollment', status:status, reason:'', block:block, officerBlock:ob,
+             keyPoints: status === 'Conducted' ? 'Block-wise enrolment data was reviewed.' : '' };
+  }
+  var LIST = [ L('L-1', -2, 'Conducted', 'ABSA', 'HASANGANJ', 'Asha', 'HASANGANJ'), L('L-2', 3, 'Planned', 'BSA', '', 'Test Lead', ''),
+               L('L-3', -1, 'Cancelled', 'ABSA', 'BAGARMAU', 'Ravi', 'BAGARMAU'), L('L-4', 40, 'Follow-up', 'ABSA', 'BAGARMAU', 'Ravi', 'BAGARMAU') ];
   var R = {
+    getDistrictAllMeetings: LIST, getBlockAllMeetings: { success:true, blocks:['HASANGANJ','BAGARMAU'], meetings:[LIST[0], LIST[2]] }, updateMeeting: { success:true, meetingId:'MTG-001' },
+    saveMeeting: { success:true, meetingId:'MTG-NEW' },
     getPlanDistricts: ['UNNAO','SITAPUR','LUCKNOW'],
     // Like the real one: the full post list, purposes as the sheet has them
     // (with its own "Other") plus one new purpose, blocks, and a last-met row.
     getDropdownData: { stakeholders:['ACS','DGSE','UIC','SPD','ASPD','JD','Development Partner Cell','BSA','DC- Gender','DC-Training','DC- MIS','DC- Community','DC-IED','District Collector','CDO','DIET Principal','ABSA','ARP','Head Teacher','Teacher','Other'],
                        purposes:['Introductory Meeting','Enrollment','Retention','Learning','Invitation','Review Meeting','MPR Submission','Other','DTF','School Liasioning','Courtesy Meeting','New Purpose From Sheet'],
+                       departments:['Education Department','School','Gram Panchayat','Health Department','Other','New Department From Sheet'],
                        blocksByDistrict:{ UNNAO:['BAGARMAU','HASANGANJ'] },
                        metBefore:[{ dist:'UNNAO', post:'BSA', name:'Ramesh Kumar', date:'12 Aug 2026', ts:Date.now() - 40*86400000, purpose:'Enrollment' }] },
-    getMyMeetings: PLANNED, getAllMyMeetings: [], getStateAllMeetings: [],
+    getMyMeetings: PLANNED, getAllMyMeetings: [], getStateAllMeetings: LIST,
     // the colleague picker (State role lists everyone)
     getAllEmployees: [{ name:'Nigar Yasin', designation:'District Operational Lead', district:'SITAPUR', block:'' },
                       { name:'Vikrant kumar', designation:'District Program Officer', district:'SITAPUR', block:'' },
@@ -56,7 +70,9 @@ const STUB = `<script>
 })();
 </script>`;
 
-const out = src.replace('<head>', '<head>\n' + STUB);
-if (out === src) throw new Error('no <head> found');
+// Analytics opens the portal's own test page (make-report-harness.js), never the live one.
+const out = src.replace('<head>', '<head>\n' + STUB).split("'report.html?embed=1").join("'_report_test.html?embed=1");
+if (out.indexOf(STUB) < 0) throw new Error('no <head> found');
 fs.writeFileSync('docs/_test.html', out);
 console.log('docs/_test.html written');
+require('./make-report-harness.js');

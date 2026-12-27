@@ -9,6 +9,32 @@ var COL_CAL_EVENT = 23;   // W in Plan Meetings
 // own block, which is what the sheets already carried and is only a proxy.
 var COL_PLAN_SKBLOCK = 24;   // X in Plan Meetings
 var COL_CON_SKBLOCK  = 31;   // AE in Conducted Meetings
+// Meeting types (Dec 2026, as in Rajasthan): One-on-One, Group/Joint Meeting and
+// Field Visit. Group Meeting and Joint Visit were hard to tell apart, and a
+// Dept. Review is a group meeting too. A page still open from before saves
+// under the new name, and older rows are counted under it.
+var MEETING_TYPE_ALIAS = { 'group meeting':'Group/Joint Meeting', 'joint visit':'Group/Joint Meeting',
+                           'dept. review':'Group/Joint Meeting' };
+function meetingTypeOf_(t) {
+  t = (t || '').toString().trim();
+  return MEETING_TYPE_ALIAS[t.toLowerCase()] || t;
+}
+// The official's department, picked from the "Departments" tab when planning
+// and carried to the conducted row (Dec 2026).
+var COL_PLAN_DEPT = 25;   // Y in Plan Meetings
+var COL_CON_DEPT  = 35;   // AI in Conducted Meetings
+// What "Other" was, in the officer's words; AF then says Other.
+var COL_CON_OUTCOME_NOTE = 36;   // AJ in Conducted Meetings
+// Writes one of these later columns: the sheet is widened and the header
+// written the first time, at the far right, so nothing else moves. Typed text
+// that starts like a formula stays text.
+function putLateCol_(sh, row, col, header, value) {
+  var maxC = sh.getMaxColumns();
+  if (maxC < col) sh.insertColumnsAfter(maxC, col - maxC);
+  if (!sh.getRange(1, col).getValue()) sh.getRange(1, col).setValue(header);
+  value = (value == null ? '' : value).toString();
+  sh.getRange(row, col).setValue(/^[=+\-@]/.test(value) ? "'" + value : value);
+}
 // What the officer says came out of the meeting. Asked rather than inferred:
 // they were there, and this number will end up judging them, so a model's
 // guess is the wrong thing to build it on.
@@ -107,6 +133,7 @@ function syncCalendarEvents(mode, limit) {
     var officer = (data[i][4]||'').toString().trim();
     var title = 'GR Meeting: ' + (data[i][9]||'Stakeholder') + (data[i][11] ? ' (' + data[i][11] + ')' : '');
     var desc = 'Stakeholder: ' + (data[i][9]||'') + ' ' + (data[i][10]||'') +
+               ((data[i][COL_PLAN_DEPT-1]||'') ? '\nDepartment: ' + data[i][COL_PLAN_DEPT-1] : '') +
                '\nPurpose: ' + (data[i][11]||'') + '\nAgenda: ' + (data[i][12]||'') +
                '\nType: ' + (data[i][8]||'') + (data[i][17] ? '\nColleague: ' + data[i][17] : '') + '\nvia EG-MMS';
     var guests = (mode==='live') ? officer : REPORT_TEST_EMAIL;
@@ -127,6 +154,7 @@ function calendarJob() {
   // not worth failing the calendar sync over.
   try { EMP_refreshMirror(); } catch (e) {}
   try { PURPOSE_refresh(); }   catch (e) {}
+  try { DEPT_refresh(); }      catch (e) {}
   return syncCalendarEvents('live', 30);
 }
 function installCalendarTrigger() {

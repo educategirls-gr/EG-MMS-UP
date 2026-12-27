@@ -162,7 +162,11 @@
     _rbadge.style.background = _roleColors[_role] || '#6B7280';
     _rbadge.style.color = '#fff';
 
-    // Show role-specific meetings tab
+    // Show role-specific meetings tab. Block staff see their own block; field
+    // staff who work across the district have none, so there is no list to show.
+    if (_role === 'Field' && (SESSION.block || '').toString().trim()) {
+      document.getElementById('nav-block').style.display = '';
+    }
     if (_role === 'District') {
       document.getElementById('nav-district').style.display = '';
     }
@@ -207,8 +211,8 @@
       // screen, so there is nothing to tell the user.
     });
 
-    // "Delete Meeting" is shown per meeting in openActionModal: everyone, for a
-    // meeting that is still only planned (3 Nov 2026).
+    // "Edit Meeting" and "Delete Meeting" are shown per meeting in
+    // openActionModal: everyone, for a meeting not held yet.
 
     var parts = SESSION.name.trim().split(' ');
     var initials = parts.length >= 2
@@ -223,11 +227,12 @@
 
     var today = dayStr();
     document.getElementById('meetingDate').value = today;
-    document.getElementById('meetingDate').min   = today;
+    // A day back is allowed: called in, met, and planned afterwards.
+    document.getElementById('meetingDate').min   = dayStr(new Date(Date.now() - 864e5));
 
     // Posts and purposes straight from the page, so the form is usable at once,
     // and a saved draft can go back in now rather than after the round trip.
-    fillPostPurpose(POSTS, purposesStored() || PURPOSES_DEFAULT);
+    fillPlanLists(POSTS, listStored_(PURPOSES_KEY) || PURPOSES_DEFAULT, listStored_(DEPARTMENTS_KEY) || DEPARTMENTS_DEFAULT);
     bindPlanDraft();
     restorePlanDraftOnce();
 

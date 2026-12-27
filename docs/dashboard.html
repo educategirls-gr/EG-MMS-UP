@@ -264,7 +264,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Meeting type cards */
-    .mtg-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; margin-bottom: 4px; }
+    .mtg-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 190px)); gap: 10px; margin-bottom: 4px; }
     .mtg-type-card { border: 2px solid #E5E7EB; border-radius: 10px; padding: 14px 8px; text-align: center; cursor: pointer; background: #fff; transition: all 0.15s; }
     .mtg-type-card:hover   { border-color: #7B1010; background: #FEF2F2; }
     .mtg-type-card.selected { border-color: #7B1010; background: #FEF2F2; box-shadow: 0 0 0 3px rgba(123,16,16,0.13); }
@@ -551,6 +551,9 @@
     <div class="nav-item" id="nav-list" onclick="showView('list')">
       <span class="nav-icon">📋</span><span>My Meetings</span>
     </div>
+    <div class="nav-item" id="nav-block" onclick="showView('block')" style="display:none;">
+      <span class="nav-icon">🏘️</span><span>Block Meetings</span>
+    </div>
     <div class="nav-item" id="nav-district" onclick="showView('district')" style="display:none;">
       <span class="nav-icon">🏢</span><span>District Meetings</span>
     </div>
@@ -578,7 +581,7 @@
   </div>
   <div class="sidebar-bottom">
     <button class="btn-logout" onclick="logout()">🚪 Logout</button>
-    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.49 &middot; 27 Dec 2026</div>
+    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.50 &middot; 27 Dec 2026</div>
   </div>
 </div>
 
@@ -609,19 +612,17 @@
     <div id="view-create" class="view active">
       <div class="card">
         <div class="card-title">📋 Plan Your Meeting</div>
+        <div id="edit-banner" style="display:none;font-size:13px;line-height:1.5;color:#1E40AF;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 12px;margin-bottom:14px;">
+          <span>✏️ Editing this meeting:</span> <b id="edit-mid"></b>
+          <a href="#" onclick="cancelEdit();return false;" style="color:#7B1010;font-weight:600;margin-left:8px;">Cancel</a>
+        </div>
         <div class="form-section-label">Meeting Type <span class="req">*</span></div>
         <div class="mtg-type-grid">
           <div class="mtg-type-card" data-val="One-on-One" onclick="setMeetingType('One-on-One', this)">
             <div class="mtc-icon">👤</div><div class="mtc-name">One-on-One</div>
           </div>
-          <div class="mtg-type-card" data-val="Group Meeting" onclick="setMeetingType('Group Meeting', this)">
-            <div class="mtc-icon">👥</div><div class="mtc-name">Group Meeting</div>
-          </div>
-          <div class="mtg-type-card" data-val="Joint Visit" onclick="setMeetingType('Joint Visit', this)">
-            <div class="mtc-icon">🤝</div><div class="mtc-name">Joint Visit</div>
-          </div>
-          <div class="mtg-type-card" data-val="Dept. Review" onclick="setMeetingType('Dept. Review', this)">
-            <div class="mtc-icon">📋</div><div class="mtc-name">Dept. Review</div>
+          <div class="mtg-type-card" data-val="Group/Joint Meeting" onclick="setMeetingType('Group/Joint Meeting', this)">
+            <div class="mtc-icon">👥</div><div class="mtc-name">Group/Joint Meeting</div>
           </div>
           <div class="mtg-type-card" data-val="Field Visit" onclick="setMeetingType('Field Visit', this)">
             <div class="mtc-icon">🌾</div><div class="mtc-name">Field Visit</div>
@@ -665,6 +666,14 @@
               <button type="button" class="dur-btn" data-val="Half Day" onclick="setDuration('Half Day', this)">Half Day</button>
               <button type="button" class="dur-btn" data-val="Full Day" onclick="setDuration('Full Day', this)">Full Day</button>
             </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field full">
+            <label>Stakeholder Type (Department) <span class="req">*</span></label>
+            <select id="stakeholderType">
+              <option value="">Select Type / Department</option>
+            </select>
           </div>
         </div>
         <div class="form-row">
@@ -714,7 +723,7 @@
             <label>Meeting Agenda <span class="req">*</span></label>
             <textarea id="meetingAgenda" placeholder="What do you want out of this meeting? For example: ask for block-wise enrolment data, get permission for the Shiksha Rath route"></textarea>
             <div class="char-note" id="cc-meetingAgenda"></div>
-            <div style="margin-top:10px;">
+            <div style="margin-top:10px;" id="docs-row">
               <label style="display:block;margin-bottom:6px;">Meeting Documents <span style="color:#9CA3AF;font-weight:400">(optional)</span>
                 <span style="color:#9CA3AF;font-weight:400;font-size:11px;">PDF / Word / Excel / PPT only - up to 5 files, 5MB each. (Photos go in the Conduct step.)</span>
               </label>
@@ -811,7 +820,8 @@
             </div>
           </div>
           <div id="delete-meeting-row" style="border-top:1px solid #F3F4F6;padding-top:10px;text-align:right;">
-            <button onclick="deleteMeetingRow()" style="background:none;border:1px solid #FECACA;color:#DC2626;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;">Delete Meeting</button>
+            <button onclick="editMeetingRow()" style="background:none;border:1px solid #BFDBFE;color:#1D4ED8;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;margin-right:6px;">✏️ Edit Meeting</button>
+            <button id="delete-meeting-btn" onclick="deleteMeetingRow()" style="background:none;border:1px solid #FECACA;color:#DC2626;font-size:12px;cursor:pointer;border-radius:6px;padding:5px 12px;font-weight:600;">Delete Meeting</button>
           </div>
         </div>
 
@@ -877,7 +887,7 @@
           <div class="form-row">
             <div class="field full">
               <label>4. What came out of this meeting? <span class="req">*</span></label>
-              <select id="c-outcome" onchange="syncCommitBox()">
+              <select id="c-outcome" onchange="onOutcomeChange()">
                 <option value="">Select the outcome</option>
                 <option value="Commitment">Commitment, the official agreed to do a specific task</option>
                 <option value="Information">Information or data received</option>
@@ -885,7 +895,9 @@
                 <option value="Courtesy">Introduction or courtesy visit</option>
                 <option value="Awaiting">Issue raised, waiting for their response</option>
                 <option value="Nothing">Nothing concrete yet</option>
+                <option value="Other">Other (please specify)</option>
               </select>
+              <input type="text" id="c-outcome-other" maxlength="300" placeholder="What came out of it, in a few words" style="display:none;margin-top:8px;">
               <div style="font-size:11px;color:#9CA3AF;margin-top:4px;">Answer honestly. A courtesy visit is a normal and useful part of the work, and marking it as one is not a poor result.</div>
             </div>
           </div>
@@ -1016,6 +1028,7 @@
         <p style="font-size:13px;color:#6B7280;margin-bottom:24px;">This meeting will appear in Manage Meetings.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           <button class="btn-reset" onclick="closeSuccessModal()">Close</button>
+          <button class="btn-submit" id="success-conduct-btn" onclick="conductFromSuccess()" style="display:none;padding:10px 24px;font-size:13px;background:#166534;">✅ It has already happened: record it now</button>
           <button class="btn-submit" onclick="goToManageFromSuccess()" style="padding:10px 24px;font-size:13px;background:#B45309;">⚙️ Manage Meeting</button>
           <button class="btn-submit" onclick="newMeetingFromSuccess()" style="padding:10px 24px;font-size:13px;">+ New Meeting</button>
         </div>
@@ -1072,6 +1085,9 @@
             <option value="Postponed">Postponed</option>
             <option value="Cancelled">Cancelled</option>
           </select>
+          <select id="dm-block" onchange="dmRender()" style="flex-shrink:0;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Blocks</option>
+          </select>
           <input type="text" id="dm-search" placeholder="Search employee, stakeholder, purpose..." oninput="dmRender()" style="flex:1;">
           <button class="btn-dl" onclick="dmCSV()">&#8595; Download CSV</button>
         </div>
@@ -1098,10 +1114,15 @@
         <!-- District Filter + Status Filter + Search + Download -->
         <div class="rep-search-bar">
           <div id="sm-district" class="ds-box"></div>
-          <!-- This screen shows conducted meetings only, so a status filter has
-               nothing left to choose between. It stays in the page, hidden,
-               because smRender and smCSV both read its value. -->
-          <select id="sm-status" style="display:none;"><option value=""></option></select>
+          <!-- Every status since Dec 2026: State looks at what is planned too. -->
+          <select id="sm-status" onchange="smRender()" style="flex-shrink:0;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Status</option>
+            <option value="Planned">Planned</option>
+            <option value="Follow-up">Follow-up</option>
+            <option value="Conducted">Conducted</option>
+            <option value="Postponed">Postponed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
           <input type="text" id="sm-search" placeholder="Search district, employee, stakeholder..." oninput="smRender()" style="flex:1;">
           <button class="btn-dl" onclick="smCSV()">&#8595; Download CSV</button>
         </div>
@@ -1200,15 +1221,21 @@
     'Introductory Meeting', 'Enrollment', 'Retention', 'Learning', 'Invitation',
     'Review Meeting', 'MPR Submission', 'DTF', 'School Liasioning', 'Courtesy Meeting'
   ];
-  var PURPOSES_KEY = 'eg_purposes_v1';
-  function purposesStored() {
+  // Departments live in the "Departments" tab of the sheet; kept the same way.
+  var DEPARTMENTS_DEFAULT = [
+    'Education Department', 'School', 'District Administration / Collectorate',
+    'Vikas Bhawan (CDO Office)', 'Panchayati Raj Department', 'Gram Panchayat',
+    'ICDS / Women and Child Development', 'Health Department', 'Development Partner', 'Other'
+  ];
+  var PURPOSES_KEY = 'eg_purposes_v1', DEPARTMENTS_KEY = 'eg_departments_v1';
+  function listStored_(key) {
     try {
-      var l = JSON.parse(localStorage.getItem(PURPOSES_KEY) || 'null');
+      var l = JSON.parse(localStorage.getItem(key) || 'null');
       return (l && l.length) ? l : null;
     } catch (e) { return null; }
   }
-  function purposesStore(list) {
-    try { localStorage.setItem(PURPOSES_KEY, JSON.stringify(list)); } catch (e) {}
+  function listStore_(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) {}
   }
   // Fill one dropdown from a list, keeping whatever is picked. A choice the new
   // list no longer has stays in the box rather than vanishing under the officer.
@@ -1239,7 +1266,8 @@
     }
   }
   // A null list leaves that dropdown as it is.
-  function fillPostPurpose(posts, purposes) {
+  function fillPlanLists(posts, purposes, depts) {
+    fillSelect_('stakeholderType', depts, 'Select Type / Department', null);
     fillSelect_('adhikariPost', posts, 'Select Post', null);
     fillSelect_('meetingPurpose', purposes, 'Select Purpose', 'Other (Specify)');
   }
@@ -1459,7 +1487,11 @@
     _rbadge.style.background = _roleColors[_role] || '#6B7280';
     _rbadge.style.color = '#fff';
 
-    // Show role-specific meetings tab
+    // Show role-specific meetings tab. Block staff see their own block; field
+    // staff who work across the district have none, so there is no list to show.
+    if (_role === 'Field' && (SESSION.block || '').toString().trim()) {
+      document.getElementById('nav-block').style.display = '';
+    }
     if (_role === 'District') {
       document.getElementById('nav-district').style.display = '';
     }
@@ -1504,8 +1536,8 @@
       // screen, so there is nothing to tell the user.
     });
 
-    // "Delete Meeting" is shown per meeting in openActionModal: everyone, for a
-    // meeting that is still only planned (3 Nov 2026).
+    // "Edit Meeting" and "Delete Meeting" are shown per meeting in
+    // openActionModal: everyone, for a meeting not held yet.
 
     var parts = SESSION.name.trim().split(' ');
     var initials = parts.length >= 2
@@ -1520,11 +1552,12 @@
 
     var today = dayStr();
     document.getElementById('meetingDate').value = today;
-    document.getElementById('meetingDate').min   = today;
+    // A day back is allowed: called in, met, and planned afterwards.
+    document.getElementById('meetingDate').min   = dayStr(new Date(Date.now() - 864e5));
 
     // Posts and purposes straight from the page, so the form is usable at once,
     // and a saved draft can go back in now rather than after the round trip.
-    fillPostPurpose(POSTS, purposesStored() || PURPOSES_DEFAULT);
+    fillPlanLists(POSTS, listStored_(PURPOSES_KEY) || PURPOSES_DEFAULT, listStored_(DEPARTMENTS_KEY) || DEPARTMENTS_DEFAULT);
     bindPlanDraft();
     restorePlanDraftOnce();
 
@@ -1557,11 +1590,18 @@
     district: { title: 'District Meetings', sub: 'All meetings in your district' },
     zone:     { title: 'Zone Meetings',     sub: 'All meetings across your zone' },
     state:    { title: 'State Meetings',    sub: 'All meetings across the state' },
+    block:    { title: 'Block Meetings',    sub: 'All meetings in your block' },
     report:   { title: 'Analytics',         sub: '' }
   };
   var _VIEWS = ['create','manage','list','district','zone','state','report'];
   function isViewOn(v) { var el = document.getElementById('view-' + v); return !!(el && el.classList.contains('active')); }
-  function currentView() { for (var i = 0; i < _VIEWS.length; i++) if (isViewOn(_VIEWS[i])) return _VIEWS[i]; return ''; }
+  // Block Meetings is the District Meetings screen, filled with one block.
+  function currentView() {
+    for (var i = 0; i < _VIEWS.length; i++) {
+      if (isViewOn(_VIEWS[i])) return (_VIEWS[i] === 'district' && _dmMode === 'block') ? 'block' : _VIEWS[i];
+    }
+    return '';
+  }
 
   // ── Analytics: the portal pages inside the dashboard ─────────
   // Analytics used to leave the dashboard for report.html, and each of its
@@ -1588,7 +1628,9 @@
     showView('report', fromHistory);
     var n = document.getElementById('nav-an-' + section); if (n) n.classList.add('active');
     document.getElementById('topbar-title').textContent = AN_TOPBAR[section].title;
-    document.getElementById('topbar-sub').textContent   = AN_TOPBAR[section].sub;
+    // Below State the analytics are the person's own area (viewScope_ in 19_Analytics.gs).
+    document.getElementById('topbar-sub').textContent   = (section === 'overview' && SESSION.role !== 'State')
+      ? 'Meeting summary for your area' : AN_TOPBAR[section].sub;
     var full = document.getElementById('topbar-full'); if (full) full.href = AN_PAGE[section];
     var url = 'report.html?embed=1&view=' + section;
     var fr = document.getElementById('report-frame');
@@ -1616,6 +1658,8 @@
   try { if (history.state && history.state.egAnalytics) history.replaceState(null, ''); } catch (e) {}
 
   function showView(view, fromHistory) {
+    // Editing a meeting ends when the officer goes anywhere else.
+    if (view !== 'create' && EDIT_MID) exitEdit();
     var wasReport = isViewOn('report');
     if (wasReport && view !== 'report' && !fromHistory && history.state && history.state.egAnalytics) {
       _popTo = view;
@@ -1628,21 +1672,22 @@
       _prevView = currentView() || 'create';
       if (!fromHistory) { try { history.pushState({ egAnalytics: 1 }, ''); } catch (e) {} }
     }
-    _VIEWS.forEach(function(v) {
+    _VIEWS.concat('block').forEach(function(v) {
       var vEl = document.getElementById('view-' + v);
       var nEl = document.getElementById('nav-'  + v);
       if (vEl) vEl.classList.remove('active');
       if (nEl) nEl.classList.remove('active');
     });
     AN_VIEWS.forEach(function(s) { var n = document.getElementById('nav-an-' + s); if (n) n.classList.remove('active'); });
-    document.getElementById('view-' + view).classList.add('active');
+    document.getElementById('view-' + (view === 'block' ? 'district' : view)).classList.add('active');
     var _nv = document.getElementById('nav-' + view); if (_nv) _nv.classList.add('active');   // Analytics has four
     clearAlerts();
     document.getElementById('topbar-title').textContent = TOPBAR[view].title;
     document.getElementById('topbar-sub').textContent   = TOPBAR[view].sub;
     if (view === 'list')     loadReports();
     if (view === 'manage')   loadManageMeetings();
-    if (view === 'district') loadDistrictMeetings();
+    if (view === 'district') { _dmMode = 'district'; loadDistrictMeetings(); }
+    if (view === 'block')    { _dmMode = 'block';    loadDistrictMeetings(); }
     if (view === 'zone')     loadZoneMeetings();
     if (view === 'state')    loadStateMeetings();
     var _mc = document.querySelector('.main-content');
@@ -1719,7 +1764,7 @@
     try { sessionStorage.setItem(_MANAGE_KEY, JSON.stringify(list)); } catch (e) {}
   }
 
-  function loadManageMeetings(force) {
+  function loadManageMeetings(force, then) {
     var now = Date.now();
     if (!force && _manageCache.data && (now - _manageCache.ts) < _CACHE_TTL) {
       renderManageMeetings(_manageCache.data);
@@ -1736,6 +1781,7 @@
       _manageCache = { data: list, ts: Date.now() };
       writeStoredManage(list);
       renderManageMeetings(list);
+      if (typeof then === 'function') then();
     }, function(e) {
       console.error('getMyMeetings failed:', e);
       if (stored && stored.length) return;    // already showing something usable
@@ -1906,9 +1952,11 @@
     document.getElementById('modal-mtg-title').textContent = m.adhikariName;
     document.getElementById('modal-mtg-sub').textContent   = 'Date: ' + m.date + (m.meetingTime ? '  ' + m.meetingTime : '') + ' | ' + m.meetingId;
     setModalPhase('options');
-    // Delete only while it is still a plan; the server checks the same.
-    var _delRow = document.getElementById('delete-meeting-row');
-    if (_delRow) _delRow.style.display = (!m.status || m.status === 'Planned' || m.status === 'Follow-up') ? '' : 'none';
+    // Edit while it has not been held, delete only while it is still a plan;
+    // the server checks the same.
+    var _plan = !m.status || m.status === 'Planned' || m.status === 'Follow-up';
+    document.getElementById('delete-meeting-row').style.display = (_plan || m.status === 'Postponed') ? '' : 'none';
+    document.getElementById('delete-meeting-btn').style.display = _plan ? '' : 'none';
     // Today by default, because most meetings are filed the day they happen,
     // but editable: plenty are filed a day or two later and the record should
     // carry the day the meeting actually took place. Never a future date.
@@ -1924,13 +1972,14 @@
     document.getElementById('c-kp-said').value = '';
     document.getElementById('c-kp-next').value = '';
     var _oc = document.getElementById('c-outcome'); if (_oc) _oc.value = '';
+    var _oco = document.getElementById('c-outcome-other'); if (_oco) _oco.value = '';
     var _cw = document.getElementById('c-commit-what'); if (_cw) _cw.value = '';
     var _cdu = document.getElementById('c-commit-due'); if (_cdu) _cdu.value = '';
     var _mm = document.getElementById('c-make-mom'); if (_mm) _mm.checked = false;
     var _kph = document.getElementById('c-kp-hint');
     if (_kph) { _kph.style.display = 'none'; _kph.dataset.warned = ''; }
     restoreConductDraft(m.meetingId);
-    syncCommitBox();
+    onOutcomeChange(true);
     onMomToggle();
     vnReset();
     paintAllCharNotes();
@@ -2099,7 +2148,7 @@
   // never find out. So keep it as they type and put it back if the save fails.
   // Photos are deliberately not kept: five files at 3MB each would not fit in
   // browser storage, so the message says to pick them again.
-  var _DRAFT_FIELDS = ['ct-h','ct-m','ct-ap','c-kp-what','c-kp-said','c-kp-next','c-outcome','c-commit-what','c-commit-due','c-fu-date','cft-h','cft-m','cft-ap'];
+  var _DRAFT_FIELDS = ['ct-h','ct-m','ct-ap','c-kp-what','c-kp-said','c-kp-next','c-outcome','c-outcome-other','c-commit-what','c-commit-due','c-fu-date','cft-h','cft-m','cft-ap'];
   function draftKey(meetingId) {
     return 'eg_draft_' + ((SESSION && SESSION.email) || '') + '_' + (meetingId || '');
   }
@@ -2165,6 +2214,16 @@
     return { text: parts.join('\n'), what: what, said: said, next: next };
   }
 
+  // What the outcome asks for next: the task and date for a Commitment, and for
+  // "Other" what it was, in the officer's words.
+  function onOutcomeChange(keep) {
+    syncCommitBox();
+    var other = document.getElementById('c-outcome').value === 'Other';
+    var box = document.getElementById('c-outcome-other');
+    if (!box) return;
+    box.style.display = other ? '' : 'none';
+    if (!other && !keep) box.value = '';
+  }
   // The two commitment boxes show only for the outcome Commitment. What is
   // typed stays in them if the officer switches away and back.
   function syncCommitBox() {
@@ -2201,6 +2260,9 @@
     if (kpo.said.length < 20) { showModalAlert('conduct', 'Please write a little more in question 2. What the official said is the part that matters most.'); return; }
     var outcome = document.getElementById('c-outcome').value;
     if (!outcome) { showModalAlert('conduct', 'Please choose what came out of this meeting.'); return; }
+    if (outcome === 'Other' && !v('c-outcome-other')) {
+      showModalAlert('conduct', 'Please write what the outcome was.'); markFields(['c-outcome-other']); return;
+    }
     var commit = readCommitment(outcome, date);
     if (!commit.ok) { showModalAlert('conduct', commit.msg); return; }
 
@@ -2308,6 +2370,7 @@
       // read again here rather than passed along: empty unless the outcome is Commitment
       commitWhat: outcome === 'Commitment' ? readCommitment(outcome, date).what : '',
       commitDue:  outcome === 'Commitment' ? readCommitment(outcome, date).due  : '',
+      outcomeOther: outcome === 'Other' ? v('c-outcome-other') : '',
       skipMom: !(document.getElementById('c-make-mom') || {}).checked,
       followUp: followUp || null
     }, function(res) {
@@ -2758,19 +2821,22 @@
   var _dmMonth = new Date().getMonth();
   var _dmYear  = new Date().getFullYear();
 
+  // 'district' for a district lead, 'block' for block staff: the same screen,
+  // filled by getDistrictAllMeetings or getBlockAllMeetings.
+  var _dmMode = 'district';
   function loadDistrictMeetings(force) {
     _dmMonth = new Date().getMonth();
     _dmYear  = new Date().getFullYear();
     dmUpdateLabel();
-    var _dmt = document.getElementById('dm-title');
-    if (_dmt) _dmt.textContent = '🏢 District Meetings - ' + ACTIVE_DISTRICT;
+    var _dmNamesKey = 'blocks_' + (SESSION.email || '').toLowerCase();
+    dmTitle(_dmMode === 'block' ? storedList(_dmNamesKey) : null);
     var now = Date.now();
     if (!force && _distCache.data && (now - _distCache.ts) < _CACHE_TTL) {
       _dmAll = _distCache.data;
       dmRender();
       return;
     }
-    var _dmKey = 'dist_' + (ACTIVE_DISTRICT || '').toLowerCase();
+    var _dmKey = _dmMode === 'block' ? 'block_' + (SESSION.email || '').toLowerCase() : 'dist_' + (ACTIVE_DISTRICT || '').toLowerCase();
     var _dmStored = force ? null : storedList(_dmKey);
     if (_dmStored && _dmStored.length) {
       _dmAll = _dmStored;
@@ -2780,8 +2846,15 @@
         '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
       document.getElementById('dm-count').textContent = '';
     }
-    gasFetch('getDistrictAllMeetings', { district: ACTIVE_DISTRICT }, function(list) {
-      _distCache = { data: list || [], ts: Date.now() };
+    gasFetch(_dmMode === 'block' ? 'getBlockAllMeetings' : 'getDistrictAllMeetings', { district: ACTIVE_DISTRICT }, function(list) {
+      // Block Meetings also says which blocks it covers: some staff have several.
+      if (list && Array.isArray(list.meetings)) {
+        storeList(_dmNamesKey, list.blocks || []);
+        dmTitle(list.blocks);
+        list = list.meetings;
+      }
+      if (!Array.isArray(list)) list = [];
+      _distCache = { data: list, ts: Date.now() };
       _dmAll = _distCache.data;
       storeList(_dmKey, _dmAll);
       dmRender();
@@ -2792,17 +2865,25 @@
     });
   }
 
+  function dmTitle(blocks) {
+    var t = document.getElementById('dm-title');
+    if (t) t.textContent = _dmMode === 'block'
+      ? '🏘️ Block Meetings - ' + ((blocks && blocks.length) ? blocks.join(', ') : (SESSION.block || ''))
+      : '🏢 District Meetings - ' + ACTIVE_DISTRICT;
+  }
+
   function dmUpdateLabel() {
     var now = new Date();
     document.getElementById('dm-month-label').textContent = _MONTHS[_dmMonth] + ' ' + _dmYear;
-    var isCurrent = (_dmYear === now.getFullYear() && _dmMonth === now.getMonth());
+    // Up to a year ahead, so meetings planned for later can be looked at.
+    var isCurrent = (_dmYear * 12 + _dmMonth) >= (now.getFullYear() * 12 + now.getMonth() + 12);
     document.getElementById('dm-next-btn').disabled = isCurrent;
     document.getElementById('dm-next-btn').style.opacity = isCurrent ? '0.4' : '1';
   }
   function dmPrevMonth() { _dmMonth--; if (_dmMonth < 0) { _dmMonth = 11; _dmYear--; } dmUpdateLabel(); dmRender(); }
   function dmNextMonth() {
     var now = new Date();
-    if (_dmYear === now.getFullYear() && _dmMonth === now.getMonth()) return;
+    if ((_dmYear * 12 + _dmMonth) >= (now.getFullYear() * 12 + now.getMonth() + 12)) return;
     _dmMonth++; if (_dmMonth > 11) { _dmMonth = 0; _dmYear++; }
     dmUpdateLabel(); dmRender();
   }
@@ -2812,9 +2893,32 @@
     return toTs(d);
   }
 
+  // A meeting is in a block when the official sits there or its officer works there.
+  function dmBlocksOf(r) {
+    var out = [];
+    [r.block].concat((r.officerBlock || '').split(',')).forEach(function(b) {
+      b = (b || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      if (b && out.indexOf(b) < 0) out.push(b);
+    });
+    return out;
+  }
+  function dmFillBlocks() {
+    var sel = document.getElementById('dm-block');
+    if (!sel) return;
+    var seen = {};
+    _dmAll.forEach(function(r) { dmBlocksOf(r).forEach(function(b) { seen[b] = 1; }); });
+    var list = Object.keys(seen).sort(), keep = sel.value, sig = list.join('|');
+    if (sel.getAttribute('data-sig') === sig) return;
+    sel.innerHTML = '<option value="">All Blocks</option>';
+    list.forEach(function(b) { var o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
+    if (list.indexOf(keep) >= 0) sel.value = keep;
+    sel.setAttribute('data-sig', sig);
+  }
   function dmRender() {
+    dmFillBlocks();
     var q  = (document.getElementById('dm-search').value || '').trim().toLowerCase();
     var st = document.getElementById('dm-status').value;
+    var blk = (document.getElementById('dm-block') || {}).value || '';
     var monthStart = new Date(_dmYear, _dmMonth, 1).getTime();
     var monthEnd   = new Date(_dmYear, _dmMonth + 1, 0, 23, 59, 59).getTime();
 
@@ -2822,6 +2926,7 @@
       var ts = dmGetDate(r);
       if (ts < monthStart || ts > monthEnd) return false;
       if (st && r.status !== st) return false;
+      if (blk && dmBlocksOf(r).indexOf(blk) < 0) return false;
       if (q) {
         var hay = [r.meetingId, r.employeeName, r.designation,
                    r.adhikariName, r.adhikariPost, r.purpose,
@@ -2881,12 +2986,19 @@
         if (r.photoLink) links += '<a href="' + esc(r.photoLink) + '" target="_blank" class="rep-link rep-link-photo">Photos</a>';
         if (links) details += '<div style="margin-top:3px;">' + links + '</div>';
         if (r.colleagueName) details += '<div style="color:#9CA3AF;font-size:11px;margin-top:2px;">Sathi: ' + esc(r.colleagueName) + (r.colleaguePost ? ' (' + esc(r.colleaguePost) + ')' : '') + '</div>';
+        // A district lead can send the officer feedback; block staff only read.
+        if (_dmMode === 'district' && SESSION.role !== 'Field') {
+          details += '<div style="margin-top:5px;"><button class="btn-feedback" data-mid="' + esc(r.meetingId) +
+                     '" data-who="' + esc(r.employeeName) + '" data-with="' + esc(r.adhikariName) +
+                     '">✉ Send feedback</button></div>';
+        }
       } else if (r.reason) {
         details = '<span style="color:#92400E;font-size:11px;">' + esc(r.reason) + '</span>';
       }
 
       if (r.docUrl) details += '<div style="margin-top:3px;"><a href="' + esc(r.docUrl) + '" target="_blank" class="rep-link" style="background:#0F766E;color:#fff;">📎 Documents</a></div>';
       var rowBg = i % 2 === 0 ? '#ffffff' : '#F9FAFB';
+      var _bl = dmBlocksOf(r);
       html +=
         '<tr style="background:' + rowBg + ';border-bottom:1px solid #F3F4F6;vertical-align:top;">' +
           '<td style="padding:8px 6px;color:#9CA3AF;">' + (i+1) + '</td>' +
@@ -2896,6 +3008,7 @@
           '</td>' +
           '<td style="padding:8px 6px;">' +
             '<div style="font-weight:600;color:#111827;">' + esc(r.employeeName) + '</div>' +
+            (_bl.length ? '<div style="color:#9CA3AF;font-size:10.5px;">' + esc(_bl.join(', ')) + '</div>' : '') +
             '<div style="color:#6B7280;font-size:11px;">' + esc(r.designation) + '</div>' +
           '</td>' +
           '<td style="padding:8px 6px;">' +
@@ -2913,6 +3026,7 @@
 
     html += '</tbody></table></div>';
     document.getElementById('dm-content').innerHTML = html;
+    bindFeedbackButtons('dm-content');
   }
 
   function dmCSV() {
@@ -2995,14 +3109,14 @@
   function smUpdateLabel() {
     var now = new Date();
     document.getElementById('sm-month-label').textContent = _MONTHS[_smMonth] + ' ' + _smYear;
-    var isCurrent = (_smYear === now.getFullYear() && _smMonth === now.getMonth());
+    var isCurrent = (_smYear * 12 + _smMonth) >= (now.getFullYear() * 12 + now.getMonth() + 12);   // a year ahead
     document.getElementById('sm-next-btn').disabled = isCurrent;
     document.getElementById('sm-next-btn').style.opacity = isCurrent ? '0.4' : '1';
   }
   function smPrevMonth() { _smMonth--; if (_smMonth < 0) { _smMonth = 11; _smYear--; } smUpdateLabel(); smRender(); }
   function smNextMonth() {
     var now = new Date();
-    if (_smYear === now.getFullYear() && _smMonth === now.getMonth()) return;
+    if ((_smYear * 12 + _smMonth) >= (now.getFullYear() * 12 + now.getMonth() + 12)) return;
     _smMonth++; if (_smMonth > 11) { _smMonth = 0; _smYear++; }
     smUpdateLabel(); smRender();
   }
@@ -3019,10 +3133,7 @@
     var monthEnd   = new Date(_smYear, _smMonth + 1, 0, 23, 59, 59).getTime();
 
     var filtered = _smAll.filter(function(r) {
-      // Conducted only. This screen is for reading what happened and putting a
-      // question to the officer, and neither applies to a meeting that has not
-      // been held yet. What is coming up is on the Analytics portal.
-      if (r.status !== 'Conducted') return false;
+      // Every status.
       var ts = smGetDate(r);
       if (ts < monthStart || ts > monthEnd) return false;
       if (distMiss(dst, r.district)) return false;
@@ -3044,7 +3155,7 @@
     if (!filtered.length) {
       document.getElementById('sm-content').innerHTML =
         '<div class="empty-state"><div class="empty-icon">🗺️</div>' +
-        '<p>No conducted meetings in ' + _MONTHS[_smMonth] + ' ' + _smYear + '</p></div>';
+        '<p>No meetings in ' + _MONTHS[_smMonth] + ' ' + _smYear + '</p></div>';
       return;
     }
 
@@ -3402,8 +3513,10 @@
     // answer (Sheets not answering) leaves them as they are.
     var srvPosts    = (data && data.stakeholders && data.stakeholders.length) ? data.stakeholders : null;
     var srvPurposes = (data && data.purposes && data.purposes.length) ? data.purposes : null;
-    if (srvPurposes) purposesStore(srvPurposes);
-    fillPostPurpose(srvPosts, srvPurposes);
+    var srvDepts    = (data && data.departments && data.departments.length) ? data.departments : null;
+    if (srvPurposes) listStore_(PURPOSES_KEY, srvPurposes);
+    if (srvDepts)    listStore_(DEPARTMENTS_KEY, srvDepts);
+    fillPlanLists(srvPosts, srvPurposes, srvDepts);
     bindPlanDraft();
     restorePlanDraftOnce();
   }
@@ -3552,7 +3665,7 @@
   // The AM/PM box is the usual one people miss, because the hour and minute
   // beside it look complete.
   function markFields(ids) {
-    ['meetingDate','mt-h','mt-m','mt-ap','adhikariPost','adhikariName','meetingPurpose','meetingAgenda']
+    ['meetingDate','mt-h','mt-m','mt-ap','stakeholderType','adhikariPost','adhikariName','meetingPurpose','meetingAgenda']
       .forEach(function(id) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -3586,6 +3699,9 @@
     function need(ok, label, ids) { if (!ok) { missing.push(label); badIds = badIds.concat(ids); } }
     need(date,     'Meeting Date', ['meetingDate']);
     need(time,     'Meeting Time (choose hour, minute and AM/PM)', ['mt-h','mt-m','mt-ap']);
+    // required only when there is a list; an empty one must never block planning
+    need(v('stakeholderType') || document.getElementById('stakeholderType').options.length <= 1,
+         'Stakeholder Type (Department)', ['stakeholderType']);
     need(apost,    'Stakeholder Post', ['adhikariPost']);
     need(aname,    'Stakeholder Name', ['adhikariName']);
     need(purpose2, 'Meeting Purpose', ['meetingPurpose']);
@@ -3605,10 +3721,11 @@
       block: SESSION.block, designation: SESSION.designation || SESSION.role,
       meetingDate: date, meetingTime: time, duration: selectedDuration,
       meetingType: selectedMeetingType, adhikariName: aname, adhikariPost: apost,
-      adhikariBlock: v('adhikariBlock'),
+      adhikariBlock: v('adhikariBlock'), department: v('stakeholderType'),
       purpose: purpose2, agenda: agenda,
       colleagueName: v('colleagueName'), colleaguePost: v('colleaguePost')
     };
+    if (EDIT_MID) { data.meetingId = EDIT_MID; loading(true); doUpdateMeeting(data); return; }
     // Collect optional meeting documents
     var docInput = document.getElementById('meetingDocs');
     var docFiles = (docInput && docInput.files) ? Array.prototype.slice.call(docInput.files) : [];
@@ -3640,6 +3757,10 @@
       if (res.success) {
         invalidateFrontCache();
         if (res.duplicate) showToast('This plan was already saved, so it was not filed a second time.');
+        // Its time has already passed: it was planned after the meeting, so offer to record it now.
+        var st = new Date(data.meetingDate + 'T00:00:00'), tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(data.meetingTime || '');
+        if (tm) st.setHours((parseInt(tm[1], 10) % 12) + (/pm/i.test(tm[3]) ? 12 : 0), parseInt(tm[2], 10));
+        _justSaved = (st.getTime() < Date.now()) ? { id: res.meetingId, date: data.meetingDate, time: data.meetingTime } : null;
         showSuccessModal(res.meetingId);
         resetForm();
       } else if (res.message === 'ACCESS_REVOKED') {
@@ -4148,7 +4269,7 @@
   // Attached files are deliberately not kept, for the same reason photos are
   // not: they do not fit in browser storage. The restore line says so.
   var _PLAN_FIELDS = ['plan-district','meetingDate','mt-h','mt-m','mt-ap',
-                      'adhikariPost','otherPost','adhikariName','adhikariBlock',
+                      'stakeholderType','adhikariPost','otherPost','adhikariName','adhikariBlock',
                       'meetingPurpose','otherPurpose','meetingAgenda',
                       'colleagueName','colleaguePost'];
 
@@ -4162,6 +4283,7 @@
     el.style.display = html ? 'block' : 'none';
   }
   function savePlanDraft() {
+    if (EDIT_MID) return;   // an edit is not a new plan to keep
     var d = {};
     _PLAN_FIELDS.forEach(function(id){ var el = document.getElementById(id); if (el) d[id] = el.value; });
     d._type = selectedMeetingType;
@@ -4206,7 +4328,14 @@
     var d = null;
     try { d = JSON.parse(localStorage.getItem(planDraftKey()) || 'null'); } catch (e) { d = null; }
     if (!d) return;
-
+    fillPlanForm(d);
+    planDraftNote('<div style="margin-top:10px;font-size:12px;line-height:1.5;color:#1E40AF;' +
+      'background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:9px 11px;">' +
+      'Picked up where you left off. Any files you had attached need choosing again. ' +
+      '<a href="#" onclick="discardPlanDraft();return false;" style="color:#7B1010;font-weight:600;">Start fresh</a></div>');
+  }
+  // The plan form filled from a draft, or from a meeting being edited.
+  function fillPlanForm(d) {
     function put(id) { var el = document.getElementById(id); if (el && d[id]) el.value = d[id]; }
 
     put('plan-district');
@@ -4219,15 +4348,17 @@
     put('meetingDate'); put('mt-h'); put('mt-m'); put('mt-ap');
     // onPostChange clears the Other box whenever the post is not Other, so the
     // post has to be settled before the Other box is filled. Same for purpose.
+    put('stakeholderType');
     put('adhikariPost');    onPostChange();    put('otherPost');
     put('meetingPurpose');  onPurposeChange(); put('otherPurpose');
     put('adhikariName'); put('meetingAgenda');
     put('colleagueName'); put('colleaguePost');
 
     if (d._type) {
-      selectedMeetingType = d._type;
+      // A draft or meeting from before the types were merged comes back as Group/Joint.
+      if (/^(Group Meeting|Joint Visit|Dept\. Review)$/.test(d._type)) d._type = 'Group/Joint Meeting';
       var tc = document.querySelector('.mtg-type-card[data-val="' + d._type + '"]');
-      if (tc) tc.classList.add('selected');
+      if (tc) { selectedMeetingType = d._type; tc.classList.add('selected'); }
     }
     if (d._dur) {
       selectedDuration = d._dur;
@@ -4239,11 +4370,81 @@
     // to be nudged by hand.
     if (typeof paintAllCharNotes === 'function') paintAllCharNotes();
     if (typeof paintMetLine === 'function') paintMetLine();
+  }
 
-    planDraftNote('<div style="margin-top:10px;font-size:12px;line-height:1.5;color:#1E40AF;' +
-      'background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:9px 11px;">' +
-      'Picked up where you left off. Any files you had attached need choosing again. ' +
-      '<a href="#" onclick="discardPlanDraft();return false;" style="color:#7B1010;font-weight:600;">Start fresh</a></div>');
+  // ── Edit a meeting not yet held ─────────────────
+  // The plan form, filled with the meeting; Save sends updateMeeting. Files
+  // already attached stay as they are, so the documents box is hidden.
+  var EDIT_MID = '';
+  function hasOption(sel, val) {
+    return !!sel && Array.prototype.some.call(sel.options, function(o) { return o.value === val; });
+  }
+  function keepOption(id, val) {
+    var sel = document.getElementById(id);
+    if (!sel || !val || hasOption(sel, val)) return;
+    var o = document.createElement('option'); o.value = o.textContent = val; sel.appendChild(o);
+  }
+  function draftFromMeeting(m) {
+    var d = { 'plan-district': m.district, adhikariBlock: m.adhikariBlock, stakeholderType: m.department,
+              adhikariName: m.adhikariName, meetingAgenda: m.agenda,
+              colleagueName: m.colleagueName, colleaguePost: m.colleaguePost, _type: m.type, _dur: m.duration };
+    var ts = toTs(m.date); if (ts) d.meetingDate = dayStr(new Date(ts));
+    var tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(m.meetingTime || '');
+    if (tm) { d['mt-h'] = String(parseInt(tm[1], 10)); d['mt-m'] = tm[2]; d['mt-ap'] = tm[3].toUpperCase(); }
+    if (hasOption(document.getElementById('adhikariPost'), m.adhikariPost)) d.adhikariPost = m.adhikariPost;
+    else if (m.adhikariPost) { d.adhikariPost = 'Other'; d.otherPost = m.adhikariPost; }
+    if (hasOption(document.getElementById('meetingPurpose'), m.purpose)) d.meetingPurpose = m.purpose;
+    else if (m.purpose) { d.meetingPurpose = 'Other'; d.otherPurpose = m.purpose; }
+    return d;
+  }
+  function editMeetingRow() {
+    var m = _manageMeetings[MODAL_IDX];
+    if (!m) return;
+    closeActionModal();
+    showView('create');
+    EDIT_MID = m.meetingId;
+    resetForm(true);
+    // What the meeting says stays on the form even when a list no longer has it.
+    keepOption('plan-district', m.district);
+    keepOption('stakeholderType', m.department);
+    fillPlanForm(draftFromMeeting(m));
+    if (m.adhikariBlock) {   // after the block list has followed the district
+      keepOption('adhikariBlock', m.adhikariBlock);
+      document.getElementById('adhikariBlock').value = m.adhikariBlock;
+      _pendingBlock = '';
+    }
+    planDraftNote('');
+    document.getElementById('edit-mid').textContent = m.meetingId + ' (' + m.adhikariName + ', ' + m.date + ')';
+    document.getElementById('edit-banner').style.display = '';
+    var dr = document.getElementById('docs-row'); if (dr) dr.style.display = 'none';
+    document.getElementById('btn-submit').textContent = 'Save Changes';
+    document.getElementById('topbar-title').textContent = 'Edit Meeting';
+    var _mc = document.querySelector('.main-content'); if (_mc) _mc.scrollTop = 0;
+  }
+  function exitEdit() {
+    EDIT_MID = '';
+    document.getElementById('edit-banner').style.display = 'none';
+    var dr = document.getElementById('docs-row'); if (dr) dr.style.display = '';
+    document.getElementById('btn-submit').textContent = 'Save Meeting Plan';
+    resetForm(true);
+    restorePlanDraft();
+  }
+  function cancelEdit() { exitEdit(); showView('manage'); }
+  function doUpdateMeeting(data) {
+    gasPost('updateMeeting', data, function(res) {
+      loading(false);
+      if (res.success) {
+        invalidateFrontCache();
+        exitEdit();
+        showView('manage');
+        loadManageMeetings(true);
+        showToast('Meeting updated.');
+      } else if (res.message === 'ACCESS_REVOKED') {
+        forceLogout('Your access has been revoked.');
+      } else {
+        err('Error: ' + res.message);
+      }
+    }, function(e) { loading(false); err('Error: ' + e.message); });
   }
   function bindPlanDraft() {
     _PLAN_FIELDS.forEach(function(id) {
@@ -4713,7 +4914,7 @@
   function loading(on) {
     var b = document.getElementById('btn-submit');
     b.disabled = on;
-    b.innerHTML = on ? '<span class="spinner"></span>Saving...' : 'Save Meeting Plan';
+    b.innerHTML = on ? '<span class="spinner"></span>Saving...' : (EDIT_MID ? 'Save Changes' : 'Save Meeting Plan');
     _savingTimers.forEach(clearTimeout);
     _savingTimers = [];
     var note = document.getElementById('save-slow-note');
@@ -4731,11 +4932,12 @@
     say(8000,  'Still saving. The server is slow right now, please do not press Save again.');
     say(25000, 'Still saving. Nothing is lost, and pressing Save again would only file the meeting twice.');
   }
-  function resetForm() {
-    // Covers Reset and a successful save, which both land here.
-    clearPlanDraft();
+  function resetForm(keepDraft) {
+    // Covers Reset and a successful save, which both land here. Leaving an
+    // edit passes keepDraft, so a plan being typed before it is not lost.
+    if (keepDraft !== true && !EDIT_MID) clearPlanDraft();
     ['mt-h','mt-m','mt-ap','adhikariName','adhikariPost','otherPost',
-     'meetingPurpose','otherPurpose','meetingAgenda','colleagueName','colleaguePost'].forEach(function(id) {
+     'stakeholderType','meetingPurpose','otherPurpose','meetingAgenda','colleagueName','colleaguePost'].forEach(function(id) {
       var el = document.getElementById(id); if (el) el.value = '';
     });
     selectedMeetingType = '';
@@ -4744,7 +4946,7 @@
     document.querySelectorAll('.dur-btn').forEach(function(b) { b.classList.remove('selected'); });
     var today = dayStr();
     document.getElementById('meetingDate').value = today;
-    document.getElementById('meetingDate').min   = today;
+    document.getElementById('meetingDate').min   = dayStr(new Date(Date.now() - 864e5));   // a day back is allowed
     document.getElementById('row-other-post').style.display    = 'none';
     document.getElementById('row-other-purpose').style.display = 'none';
     document.getElementById('colleague-picker').style.display  = 'none';
@@ -4758,8 +4960,11 @@
   }
 
   // ── Success Modal ────────────────────────────────────────────
+  var _justSaved = null;   // a plan whose time has already passed, to record straight away
   function showSuccessModal(meetingId) {
     document.getElementById('success-mtg-id').textContent = 'Meeting ID: ' + meetingId;
+    var cb = document.getElementById('success-conduct-btn');
+    if (cb) cb.style.display = (_justSaved && _justSaved.id === meetingId) ? '' : 'none';
     document.getElementById('success-overlay').style.display = '';
     document.getElementById('success-modal').style.display   = '';
   }
@@ -4769,6 +4974,27 @@
   }
   function newMeetingFromSuccess()  { closeSuccessModal(); resetForm(); showView('create'); }
   function goToManageFromSuccess()  { closeSuccessModal(); showView('manage'); }
+  // Planned after it happened: open its conduct form at once, with its own day and time.
+  function conductFromSuccess() {
+    var js = _justSaved;
+    closeSuccessModal();
+    if (!js) return;
+    showView('manage');
+    loadManageMeetings(true, function() {
+      var idx = -1;
+      _manageMeetings.forEach(function(m, i) { if (m.meetingId === js.id) idx = i; });
+      if (idx < 0) { showToast('Open it from Manage Meetings in a moment, it is still on its way.'); return; }
+      openActionModal(idx);
+      setModalPhase('conduct');
+      if (js.date <= dayStr()) document.getElementById('c-date').value = js.date;
+      var tm = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(js.time || '');
+      if (tm) {
+        document.getElementById('ct-h').value  = String(parseInt(tm[1], 10));
+        document.getElementById('ct-m').value  = tm[2];
+        document.getElementById('ct-ap').value = tm[3].toUpperCase();
+      }
+    });
+  }
 
   // ── Toast ────────────────────────────────────────────────────
   // One timer at a time: the timer of an earlier message used to hide a newer
@@ -4856,6 +5082,7 @@
     'One-on-One': 'व्यक्तिगत भेंट',
     'Group Meeting': 'सामूहिक बैठक',
     'Joint Visit': 'संयुक्त भ्रमण',
+    'Group/Joint Meeting': 'सामूहिक / संयुक्त बैठक',
     'Dept. Review': 'विभागीय समीक्षा',
     'Field Visit': 'क्षेत्र भ्रमण',
     'Meeting District': 'बैठक का जनपद',
@@ -5120,6 +5347,25 @@
     'Meeting marked as no-conduct.': 'बैठक "नहीं हुई" के रूप में चिह्नित की गई।',
     'Saving in the background. You can carry on.': 'पृष्ठभूमि में सहेजा जा रहा है। आप अपना काम जारी रख सकते हैं।',
     'Meeting not found.': 'बैठक नहीं मिली।',
+    'Edit Meeting': 'बैठक बदलें',
+    '✏️ Edit Meeting': '✏️ बैठक बदलें',
+    '✏️ Editing this meeting:': '✏️ इस बैठक को बदल रहे हैं:',
+    'Save Changes': 'बदलाव सहेजें',
+    'Meeting updated.': 'बैठक बदल दी गई।',
+    'You can edit only your own meetings.': 'आप केवल अपनी बैठकें बदल सकते हैं।',
+    'Only a meeting that has not been held yet can be edited.': 'केवल वही बैठक बदली जा सकती है जो अभी हुई नहीं है।',
+    'A meeting can be planned at most one day back. Please check the date.': 'बैठक अधिकतम एक दिन पीछे की तिथि में दर्ज हो सकती है। कृपया तिथि देखें।',
+    '✅ It has already happened: record it now': '✅ बैठक हो चुकी है: अभी दर्ज करें',
+    'Open it from Manage Meetings in a moment, it is still on its way.': 'कुछ क्षण बाद इसे "बैठक प्रबंधन" से खोलें, यह अभी पहुँच रही है।',
+    'Stakeholder Type (Department)': 'हितधारक प्रकार (विभाग)',
+    'Select Type / Department': 'प्रकार / विभाग चुनें',
+    'Other (please specify)': 'अन्य (कृपया बताएँ)',
+    'What came out of it, in a few words': 'क्या निकला, कुछ शब्दों में',
+    'Please write what the outcome was.': 'कृपया लिखें कि परिणाम क्या रहा।',
+    'Block Meetings': 'विकास खंड की बैठकें',
+    'All meetings in your block': 'आपके विकास खंड की सभी बैठकें',
+    'All Blocks': 'सभी विकास खंड',
+    'Meeting summary for your area': 'आपके क्षेत्र की बैठकों का सारांश',
     'You can delete only your own meetings.': 'आप केवल अपनी बैठकें हटा सकते हैं।',
     'Only a meeting that is still planned can be deleted.': 'केवल वही बैठक हटाई जा सकती है जो अभी नियोजित है।',
     'Meeting deleted successfully.': 'बैठक सफलतापूर्वक हटा दी गई।',
@@ -5225,6 +5471,7 @@
     [/^Escalated(?:: (.+))?$/, function(m){ return 'उच्च स्तर पर प्रेषित' + (m[1] ? ': ' + hiSub(m[1]) : ''); }],
     [/^Govt MoM (\d+)$/, function(m){ return 'शासकीय कार्यवृत्त ' + m[1]; }],
     [/^Govt MoM upload ho gaya \((\d+) file\)$/, function(m){ return 'शासकीय कार्यवृत्त अपलोड हो गया (' + m[1] + ' फ़ाइल)'; }],
+    [/^Block Meetings - (.*)$/, function(m){ return 'विकास खंड की बैठकें - ' + m[1]; }],
     [/^District Meetings - (.+)$/, function(m){ return 'जनपद की बैठकें - ' + m[1]; }],
     [/^Now showing: (.+) district$/, function(m){ return 'अब प्रदर्शित: जनपद ' + m[1]; }],
     [/^Meeting postponed\. New date: (.+)$/, function(m){ return 'बैठक स्थगित हुई। नई तिथि: ' + m[1]; }],

@@ -30,7 +30,7 @@
     // Test entries otherwise sit in the office list for good, and the day a
     // real official is recorded against that post it reads as a transfer.
     if (/^(test|testing|demo|sample|dummy|abc|xyz|na|none|nil)[0-9]*$/.test(bare)) return true;
-    return /^(beo|bsa|absa|arp|brc|crc|dm|cdo|dc|dios|dfo|principal|officer|teacher)$/.test(bare);
+    return /^(beo|bsa|absa|arp|brc|crc|dm|cdo|dc|dios|dfo|cbeo|acbeo|peeo|ueeo|cdpo|bdo|deo|cdeo|adpc|sdm|adm|ceo|vdo|sarpanch|principal|officer|teacher)$/.test(bare);
   }
   // Split a name into its words, minus honorifics and service suffixes.
   function relWords(s) {
@@ -126,13 +126,40 @@
     return _relBlockPosts;
   }
 
-  function relBuild(pick, pickBlock) {
+  // In UP the post itself names the office (BSA, ABSA, CDO), and the meetings
+  // held before Dec 2026 carry no department. So the department is shown and can
+  // be filtered on, but is not part of what makes an office: with it, a BSA met
+  // in October and again in January would be two offices, the first gone cold.
+  // The office a conducted meeting belongs to, keyed as relBuild keys it
+  // ('' when it names neither a post nor a person), and how it is shown.
+  function relKeyOf(m) {
+    var post = String(m.stakeholderPost || '').trim(), pk = relNorm(post) || relNorm(m.stakeholderName);
+    if (!pk) return '';
+    var keyBlock = relBlockLevelPosts()[relNorm(post)] ? relNorm(m.stakeholderBlock || m.block) : '';
+    return relNorm(m.district) + '|' + pk + (keyBlock ? '|' + keyBlock : '');
+  }
+  function relOfficeLabel(m) {
+    var post = String(m.stakeholderPost || '').trim();
+    var blk = relBlockLevelPosts()[relNorm(post)] ? String(m.stakeholderBlock || m.block || '').trim() : '';
+    return (post || String(m.stakeholderName || '').trim() || 'Not recorded') + (blk ? ' · ' + blk + ' block' : '');
+  }
+  // A meeting this page counts under the filters chosen.
+  function relIn(m, pick, pickBlock, pickDept) {
+    if (m.status !== 'Conducted') return false;
+    if (distMiss(pick, m.district)) return false;
+    if (pickBlock && String(m.stakeholderBlock || m.block || '').trim() !== pickBlock) return false;
+    if (pickDept && String(m.department || '').trim() !== pickDept) return false;
+    return !!relKeyOf(m) && !!relDayTs(m.conductDate || m.date);
+  }
+  function relBuild(pick, pickBlock, pickDept) {
     var now = Date.now(), map = {}, blockPosts = relBlockLevelPosts();
     (_allMeetings || []).forEach(function(m) {
       if (m.status !== 'Conducted') return;
       if (distMiss(pick, m.district)) return;
       var mBlock = String(m.stakeholderBlock || m.block || '').trim();
       if (pickBlock && mBlock !== pickBlock) return;
+      var dept = String(m.department || '').trim();
+      if (pickDept && dept !== pickDept) return;
       // Keyed on the POST, not the person. Officers get transferred, but the
       // office carries the relationship: the BSA of a district stays the BSA.
       var post = String(m.stakeholderPost || '').trim();
@@ -145,7 +172,7 @@
       var isBlockPost = !!blockPosts[relNorm(post)];
       var keyBlock = isBlockPost ? relNorm(mBlock) : '';
       var k = relNorm(m.district) + '|' + pk + (keyBlock ? '|' + keyBlock : '');
-      var r = map[k] || (map[k] = { post:(post || person), district:String(m.district||'').trim(),
+      var r = map[k] || (map[k] = { key:k, post:(post || person), department:dept, district:String(m.district||'').trim(),
                                     block:(isBlockPost ? mBlock : ''), blockLevel:isBlockPost,
                                     lastPerson:'', people:{}, count:0, last:0, first:ts, purpose:'' });
       r.count++;
@@ -160,6 +187,7 @@
         if (ts > pr.last) pr.last = ts;
       }
       if (ts < r.first) r.first = ts;
+      if (dept && ts >= (r.deptTs || 0)) { r.department = dept; r.deptTs = ts; }   // the latest one recorded
       if (ts > r.last) { r.last = ts; if (person) r.lastPerson = person; r.purpose = String(m.purpose||'').trim(); }
     });
     return Object.keys(map).map(function(k) {
@@ -217,27 +245,34 @@
     }).sort(function(a,b){ return b.missingCount - a.missingCount; });
   }
 
-  // Only the blocks that actually appear for the chosen district.
-  function relFillBlocks(pick) {
-    var sel = document.getElementById('rel-block');
+  // Only the blocks and departments that actually appear for the chosen district.
+  function relFillSel(id, allLabel, field) {
+    var sel = document.getElementById(id);
     if (!sel) return;
-    var want = {};
+    var pick = dsGet('rel-district'), want = {};
     (_allMeetings || []).forEach(function(m) {
       if (m.status !== 'Conducted') return;
       if (distMiss(pick, m.district)) return;
-      var b = String(m.stakeholderBlock || m.block || '').trim();
-      if (b) want[b] = 1;
+      var v = String(field(m) || '').trim();
+      if (v) want[v] = 1;
     });
     var list = Object.keys(want).sort();
     var sig = pick + '::' + list.join('|');
     if (sel.getAttribute('data-sig') === sig) return;   // unchanged, keep the selection
     var keep = sel.value;
-    sel.innerHTML = '<option value="">All Blocks</option>';
+    sel.innerHTML = '<option value="">' + allLabel + '</option>';
     list.forEach(function(b) {
       var o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o);
     });
     if (list.indexOf(keep) >= 0) sel.value = keep;
     sel.setAttribute('data-sig', sig);
+  }
+  function relFillBlocks() { relFillSel('rel-block', 'All Blocks', function(m){ return m.stakeholderBlock || m.block; }); }
+  function relFillDepts()  { relFillSel('rel-dept', 'All Departments', function(m){ return m.department; }); }
+  function relOfficeCell(r) {
+    return '<strong>'+esc(r.post)+'</strong>' +
+      (r.department ? '<br><span style="font-size:10px;color:#1D4ED8;">'+esc(r.department)+'</span>' : '') +
+      (r.block ? '<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>' : '');
   }
 
   function renderRelations() {
@@ -247,20 +282,35 @@
     var pick = dsGet('rel-district');
     var only = document.getElementById('rel-status').value;
     renderOutcomes('rel-outcomes', pick);
-    relFillBlocks(pick);
+    relFillBlocks();
+    relFillDepts();
     var pickBlock = (document.getElementById('rel-block') || {}).value || '';
-    var all = relBuild(pick, pickBlock);
+    var pickDept  = (document.getElementById('rel-dept') || {}).value || '';
+    var all = relBuild(pick, pickBlock, pickDept);
     var cold = all.filter(function(r){ return r.state === 'cold'; });
     var once = all.filter(function(r){ return r.count === 1; });
     var deep = all.filter(function(r){ return r.count >= 3; });
 
+    // What a number on this page opens: the meetings with those offices, under the filters chosen.
+    _ddRefs.rel = [];
+    var relNote = dsLabel('rel-district') + (pickBlock ? ' · ' + pickBlock : '') + (pickDept ? ' · ' + pickDept : '');
+    function relDef(title, offices, levels, note) {
+      var keys = {};
+      offices.forEach(function(r) { keys[r.key] = 1; });
+      return { title:title, test:function(m) { return relIn(m, pick, pickBlock, pickDept) && !!keys[relKeyOf(m)]; },
+               levels:levels, from:'Stakeholders', note:(note ? note + ' · ' : '') + relNote };
+    }
+    function relOne(r) {
+      return ddRef('rel', function() { return relDef(r.post + ' · ' + distLabel(r.district), [r], [], r.department || ''); });
+    }
     kpiEl.innerHTML = [
-      { n: all.length,  l: 'Offices Engaged', c: '#1D4ED8' },
-      { n: deep.length, l: 'Met 3+ Times',    c: '#065F46' },
-      { n: once.length, l: 'Met Only Once',   c: '#92400E' },
-      { n: cold.length, l: 'No Contact ' + REL_COLD_DAYS + '+ Days', c: '#991B1B' }
+      { n: all.length,  l: 'Offices Engaged', c: '#1D4ED8', set: all },
+      { n: deep.length, l: 'Met 3+ Times',    c: '#065F46', set: deep },
+      { n: once.length, l: 'Met Only Once',   c: '#92400E', set: once },
+      { n: cold.length, l: 'No Contact ' + REL_COLD_DAYS + '+ Days', c: '#991B1B', set: cold }
     ].map(function(k) {
-      return '<div class="kpi-card" style="border-top:4px solid '+k.c+';">' +
+      var ref = ddRef('rel', function() { return relDef(k.l, k.set, ['district', 'office'], k.n + ' office' + (k.n === 1 ? '' : 's')); });
+      return '<div class="kpi-card" ' + ref + ' style="border-top:4px solid '+k.c+';">' +
              '<div class="kpi-num" style="color:'+k.c+';">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div></div>';
     }).join('');
@@ -277,7 +327,11 @@
         covEl.innerHTML = '<div style="overflow-x:auto;"><table class="rep-table"><thead><tr>' +
           '<th>District</th><th>Covered</th><th>Never Met</th></tr></thead><tbody>' +
           gaps.map(function(c) {
-            return '<tr><td><strong>'+esc(c.district)+'</strong></td>' +
+            var ref = ddRef('rel', function() {
+              return { title:distLabel(c.district) + ' · Offices met', levels:['office'], from:'Stakeholders',
+                       test:function(m) { return ddDone(m) && ddUp(m.district) === ddUp(c.district) && !!String(m.stakeholderPost || '').trim(); } };
+            });
+            return '<tr ' + ref + '><td><strong>'+esc(c.district)+'</strong></td>' +
               '<td style="white-space:nowrap;">'+c.haveCount+' of '+c.expectedCount+'<br><span style="font-size:10px;color:#9CA3AF;">'+c.meetings+' meetings so far</span></td>' +
               '<td>'+c.missing.map(function(p){
                 return '<span style="display:inline-block;background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;margin:2px 4px 2px 0;">'+esc(p)+'</span>';
@@ -295,7 +349,7 @@
         chEl.innerHTML = '<div style="overflow-x:auto;"><table class="rep-table"><thead><tr>' +
           '<th>Office</th><th>District</th><th>Earlier</th><th>Now</th><th>Last Contact</th></tr></thead><tbody>' +
           changed.sort(function(a,b){ return b.days - a.days; }).map(function(r) {
-            return '<tr><td>' + '<strong>'+esc(r.post)+'</strong>'+(r.block?'<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>':'') + '</td>' +
+            return '<tr ' + relOne(r) + '><td>' + relOfficeCell(r) + '</td>' +
               '<td>'+esc(distLabel(r.district))+'</td>' +
               '<td style="font-size:11.5px;color:#9CA3AF;text-decoration:line-through;">'+esc(r.prevPerson || '-')+'</td>' +
               '<td style="font-size:11.5px;font-weight:700;color:#1D4ED8;">'+esc(r.lastPerson || '-')+'</td>' +
@@ -317,10 +371,10 @@
       '<th>Status</th><th>Office</th><th>District</th><th>Last Met</th>' +
       '<th>Meetings</th><th>Officials Seen</th><th>Last Contact</th></tr></thead><tbody>' +
       rows.map(function(r) {
-        return '<tr>' +
+        return '<tr ' + relOne(r) + '>' +
           '<td style="white-space:nowrap;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+dot[r.state]+';margin-right:6px;"></span>' +
             '<span style="font-size:11px;color:#6B7280;">'+word[r.state]+'</span></td>' +
-          '<td>' + '<strong>'+esc(r.post)+'</strong>'+(r.block?'<br><span style="font-size:10px;color:#6B7280;">'+esc(r.block)+' block</span>':'') + '</td>' +
+          '<td>' + relOfficeCell(r) + '</td>' +
           '<td>'+esc(distLabel(r.district))+'</td>' +
           '<td style="font-size:11.5px;color:#6B7280;">'+esc(r.lastPerson || '-')+(r.changed ? '<br><span style="font-size:10px;color:#1D4ED8;font-weight:700;">official changed</span>' : '')+'</td>' +
           '<td style="text-align:center;font-weight:700;">'+r.count+'</td>' +

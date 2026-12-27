@@ -51,6 +51,14 @@
     document.getElementById('pf-count').textContent = f.length + ' meeting' + (f.length !== 1 ? 's' : '');
     document.getElementById('pf-label').textContent =
       dsLabel('pf-district').toUpperCase() + '  ·  ' + (month || 'All Months') + '  ·  ' + (st || 'All Statuses');
+    // What a number on this page opens: the meetings in the filters, then the number's own part of them.
+    _ddRefs.pf = [];
+    var pfIn = ddFromList(f);
+    _pfDef = function(title, test, levels) {
+      return { title:title, test:function(m) { return pfIn(m) && test(m); }, levels:levels,
+               from:'Team Performance', note:dsLabel('pf-district') + ' · ' + (month || 'All Months') + ' · ' + (st || 'All Statuses'),
+               report:{ month:month } };
+    };
 
     renderCoverage(f, dsOne('pf-district'));
 
@@ -62,13 +70,13 @@
       if (m.district) uDist[m.district] = 1;
     });
     var kpis = [
-      { n:f.length,                   l:'Meetings',     ic:'📊', c:'#8B1212' },
-      { n:Object.keys(uPeople).length, l:'Team Members', ic:'👥', c:'#1D4ED8' },
-      { n:Object.keys(uDesig).length,  l:'Designations', ic:'🏷️', c:'#065F46' },
-      { n:Object.keys(uDist).length,   l:'Districts',    ic:'📍', c:'#92400E' }
+      { n:f.length,                   l:'Meetings',     ic:'📊', c:'#8B1212', lv:['district', 'officer'] },
+      { n:Object.keys(uPeople).length, l:'Team Members', ic:'👥', c:'#1D4ED8', lv:['officer'] },
+      { n:Object.keys(uDesig).length,  l:'Designations', ic:'🏷️', c:'#065F46', lv:['post', 'officer'] },
+      { n:Object.keys(uDist).length,   l:'Districts',    ic:'📍', c:'#92400E', lv:['district', 'officer'] }
     ];
     document.getElementById('pf-kpi').innerHTML = kpis.map(function(k){
-      return '<div class="kpi-card" style="--kpi-c:'+k.c+';--kpi-bg:'+k.c+'14;">' +
+      return '<div class="kpi-card" ' + ddRef('pf', function() { return _pfDef(k.l, function() { return true; }, k.lv); }) + ' style="--kpi-c:'+k.c+';--kpi-bg:'+k.c+'14;">' +
              '<div class="kpi-icon">'+k.ic+'</div>' +
              '<div class="kpi-num">'+k.n+'</div>' +
              '<div class="kpi-lbl">'+k.l+'</div></div>';
@@ -91,7 +99,7 @@
         ? noMeetingMsg(month)
         : '<table class="rep-table"><thead><tr><th>#</th><th>Employee</th><th>Designation</th><th>District</th><th style="text-align:right;">Meetings</th></tr></thead><tbody>' +
           people.map(function(p, i){
-            return '<tr>' +
+            return '<tr ' + ddRef('pf', function() { return _pfDef(p.name, function(m) { return (m.employeeName || '-') === p.name; }, []); }) + '>' +
               '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
               '<td style="font-weight:700;">'+esc(p.name)+'</td>' +
               '<td style="font-size:11px;color:#6B7280;">'+esc(p.desig)+'</td>' +
@@ -112,7 +120,7 @@
       ? '<div style="color:#9CA3AF;font-size:13px;padding:16px 0;">No meetings for this selection</div>'
       : '<table class="rep-table"><thead><tr><th>#</th><th>Designation</th><th style="text-align:right;">Meetings</th><th></th></tr></thead><tbody>' +
         _perfDesigs.map(function(p, i){
-          return '<tr style="cursor:pointer;" onclick="showDesigDetail('+i+')">' +
+          return '<tr ' + ddRef('pf', function() { return _pfDef(p.k, function(m) { return ((m.post || '-').toString().trim() || '-') === p.k; }, ['officer']); }) + '>' +
             '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
             '<td style="font-weight:700;">'+esc(p.k)+'</td>' +
             '<td style="text-align:right;font-weight:800;color:'+EG+';">'+p.n+'</td>' +
@@ -121,8 +129,15 @@
         }).join('') + '</tbody></table>';
   }
 
-  // Designations excluded from Profile Coverage (non-field / internal roles)
+  // Designations left out of Profile Coverage: internal and test profiles.
+  // Anything starting "Test" is the developer's own login (Test User, Testing
+  // Head), there to try things out, so neither the person nor their meetings
+  // count (2 Oct 2026: "Test User" was showing, the list only had Testing Head).
   var _covExclude = { 'testing head': 1 };
+  function _covExcluded(desig) {
+    var d = (desig || '').toString().trim().toLowerCase();
+    return !!_covExclude[d] || /^test/.test(d);
+  }
   // ── Profile Coverage ──
   function renderCoverage(f, dist) {
     var covEl = document.getElementById('pf-coverage');
@@ -136,12 +151,14 @@
     f.forEach(function(m){ if (m.employeeName) active[_normNm(m.employeeName)] = 1; });
     // Team members in scope (respect the district filter; drop excluded profiles)
     var emps = _allEmployees.filter(function(e){
-      if (_covExclude[_normDg(e.designation).toLowerCase()]) return false;
+      if (_covExcluded(_normDg(e.designation))) return false;
       return !dist || (e.district || '').toUpperCase() === dist.toUpperCase();
     });
     // name → designation (from master) so meeting counts group by the master's profile
     var nameDesig = {};
     emps.forEach(function(e){ nameDesig[_normNm(e.name)] = _normDg(e.designation); });
+    // the profile a meeting counts under here, as the Meetings column counts it
+    function covDesig(m) { return nameDesig[_normNm(m.employeeName)] || _normDg(m.post); }
 
     // Build coverage buckets keyed by designation
     var cov = {};
@@ -153,7 +170,7 @@
     });
     f.forEach(function(m){
       var d = nameDesig[_normNm(m.employeeName)] || _normDg(m.post);
-      if (_covExclude[d.toLowerCase()]) return;   // skip excluded profiles' meetings
+      if (_covExcluded(d)) return;   // skip excluded profiles' meetings
       bucket(d).meetings++;
     });
     var arr = Object.keys(cov).map(function(k){
@@ -176,7 +193,7 @@
         arr.map(function(c, i){
           var col = c.pct >= 75 ? '#065F46' : (c.pct >= 40 ? '#92400E' : '#B91C1C');
           var bg  = c.pct >= 75 ? '#ECFDF5' : (c.pct >= 40 ? '#FFFBEB' : '#FEF2F2');
-          return '<tr>' +
+          return '<tr ' + ddRef('pf', function() { return _pfDef(c.desig, function(m) { return !_covExcluded(covDesig(m)) && covDesig(m) === c.desig; }, ['officer']); }) + '>' +
             '<td style="color:#9CA3AF;font-weight:600;">'+(i+1)+'</td>' +
             '<td style="font-weight:700;">'+esc(c.desig)+'</td>' +
             '<td style="text-align:right;font-weight:700;">'+c.total+'</td>' +
@@ -185,7 +202,7 @@
             '<td style="text-align:right;"><span style="display:inline-block;min-width:44px;padding:3px 8px;border-radius:20px;font-weight:800;font-size:12px;color:'+col+';background:'+bg+';">'+c.pct+'%</span></td>' +
           '</tr>';
         }).join('') +
-        '<tr style="border-top:2px solid #E5E7EB;background:#FAFAFA;">' +
+        '<tr ' + ddRef('pf', function() { return _pfDef('All profiles', function(m) { return !_covExcluded(covDesig(m)); }, ['district', 'officer']); }) + ' style="border-top:2px solid #E5E7EB;background:#FAFAFA;">' +
           '<td></td><td style="font-weight:800;">TOTAL</td>' +
           '<td style="text-align:right;font-weight:800;">'+totPeople+'</td>' +
           '<td style="text-align:right;font-weight:800;color:#1D4ED8;">'+totActive+'</td>' +
@@ -227,7 +244,7 @@
     }
   }
 
-  var _perfFiltered = [], _perfDesigs = [], _openDesig = -1;
+  var _perfFiltered = [], _perfDesigs = [], _openDesig = -1, _pfDef = null;
   function closeDesigDetail() { _openDesig = -1; document.getElementById('pf-desigdetail').innerHTML = ''; }
   function showDesigDetail(idx) {
     // Click the same row again → close (toggle)

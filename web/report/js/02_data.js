@@ -8,7 +8,19 @@
   // fallback is there.
   var _usingSnap = false, _snapAt = '';
   function snapFetch(snapFile, liveUrl, onOk, onErr) {
-    fetchJSON(liveUrl, onOk, function(liveErr) {
+    fetchJSON(liveUrl, function(live) {
+      // The copy is the whole state, so it is never shown in place of an answer
+      // cut to one person's area: they get the reason instead.
+      if (SCOPED && (!live || live.success === false)) {
+        (onErr || function(){})(new Error(live && live.message === 'AUTH_REQUIRED'
+          ? 'Your sign-in has run out. Please log out and sign in again.'
+          : 'Server busy - please tap Refresh in a moment.'));
+        return;
+      }
+      takeScope(live);
+      onOk(live);
+    }, function(liveErr) {
+      if (SCOPED) { (onErr || function(){})(liveErr); return; }
       fetch(snapFile, { cache: 'no-store' })
         .then(function(r){ if (!r.ok) throw new Error('no copy'); return r.json(); })
         .then(function(j){
@@ -35,7 +47,45 @@
   // one happens to exist (harmless; these endpoints are public).
   var TOKEN = '';
   try { TOKEN = sessionStorage.getItem('eg_grm_token') || ''; } catch(e) {}
-  function withTok(url) { return TOKEN ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(TOKEN) : url; }
+
+  // Inside the app (embed) the data is cut to the signed-in person's
+  // districts: their own and any additional ones, a Zone lead's zone, or the
+  // whole state for State. The server does the cutting from the token (viewScope_ in 19_Analytics.gs);
+  // this page only asks. On its own the portal still shows everything.
+  var VIEW_SESSION = null;
+  if (document.documentElement.classList.contains('embed')) {
+    try { VIEW_SESSION = JSON.parse(localStorage.getItem('eg_grm_session') || sessionStorage.getItem('eg_grm_session') || 'null'); } catch(e) {}
+  }
+  var SCOPED = !!(VIEW_SESSION && VIEW_SESSION.token && VIEW_SESSION.role !== 'State');
+  // A block officer sees their own block(s) only, a District
+  // lead every block of their districts.
+  var SCOPE_BLOCKS = (SCOPED && VIEW_SESSION.role === 'Field')
+    ? String(VIEW_SESSION.block || '').split(',').map(function(b) { return b.trim(); }).filter(Boolean) : [];
+  var MY_SCOPE = SCOPE_BLOCKS.length ? (SCOPE_BLOCKS.length > 1 ? 'My Blocks' : 'My Block')
+               : (SCOPED && VIEW_SESSION.role === 'Zone' ? 'My Zone' : 'My Districts');
+  // Staff with several blocks: the sign-in names one, the server's answer names
+  // all of them (and their districts), so the label follows the answer.
+  function takeScope(res) {
+    if (!SCOPED || !res || !res.scopeBlocks || !res.scopeBlocks.length) return;
+    SCOPE_BLOCKS = res.scopeBlocks;
+    MY_SCOPE = SCOPE_BLOCKS.length > 1 ? 'My Blocks' : 'My Block';
+    paintScope(res.scope);
+  }
+  function paintScope(districts) {
+    var el = document.getElementById('scope-note');
+    if (!el || !SCOPED) return;
+    var ds = districts || ((VIEW_SESSION.districts && VIEW_SESSION.districts.length) ? VIEW_SESSION.districts : [VIEW_SESSION.district]);
+    if (VIEW_SESSION.role === 'Zone') ds = [VIEW_SESSION.zone];
+    ds = ds.filter(Boolean).join(', ');
+    el.textContent = '📍 ' + (SCOPE_BLOCKS.length ? SCOPE_BLOCKS.join(', ') + ' (' + ds + ')' : ds);
+    el.title = SCOPE_BLOCKS.length ? 'Showing your own blocks only' : (VIEW_SESSION.role === 'Zone' ? 'Showing your zone only' : 'Showing your districts only');
+    el.style.display = 'inline-block';
+  }
+  function withTok(url) {
+    var t = SCOPED ? VIEW_SESSION.token : TOKEN;
+    if (t) url += (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(t);
+    return SCOPED ? url + '&scoped=1' : url;
+  }
   function checkAuth(res) { return true; }
 
   document.getElementById('top-date').textContent =

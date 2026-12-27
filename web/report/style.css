@@ -279,7 +279,7 @@
       /* Icon only, so the page name has room to be read rather than clipped. */
       .btn-refresh-txt { display: none; }
       select#rp-district-sel { min-width: 100%; }
-      select#rp-month-sel { min-width: 100%; }
+      select#rp-month-sel, select#rp-dept-sel { min-width: 100%; }
       .district-select-wrap { flex-direction: column; align-items: stretch; }
     }
 
@@ -338,6 +338,61 @@
       .cb-fab { right: 14px; bottom: 76px; }          /* clear of the bottom nav */
       .cb-panel { inset: 0; width: auto; height: auto; max-height: none; border-radius: 0; }
     }
+
+    /* Drill-down from the Overview (4 Dec 2026): a number opens the meetings behind it */
+    .content-area [data-drill] { cursor: pointer; }
+    .content-area [data-drill]:focus-visible { outline: 2px solid var(--eg-orange); outline-offset: 2px; }
+    .content-area .rank-row[data-drill]:hover, .content-area .pu-row[data-drill]:hover,
+    .content-area .post-emp-row[data-drill]:hover, .content-area .post-card-head[data-drill]:hover { background: var(--eg-light); }
+    .content-area .mo-bar[data-drill]:hover > div { opacity: .8; }
+    .content-area .bc-stat[data-drill] { border-radius: 6px; padding: 2px 4px; margin: -2px -4px; }
+    .content-area .bc-stat[data-drill]:hover { background: var(--eg-light); }
+    .content-area .bc-stat[data-drill]:hover .bc-num { text-decoration: underline; }
+    .dd-note { font-size: 11.5px; color: #6B7280; margin-top: 3px; }
+    .dd-hint { font-size: 11.5px; color: #6B7280; margin: -2px 0 12px; }
+    .dd-ov { position: fixed; inset: 0; background: rgba(17,24,39,.45); z-index: 970; display: none; }
+    .dd-ov.open { display: block; }
+    .dd-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 920px; max-width: 100%; background: #F0F2F5;
+                z-index: 980; display: none; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.25); }
+    .dd-panel.open { display: flex; }
+    .dd-head { background: var(--eg-orange); color: #fff; padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; }
+    .dd-crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 13px; }
+    .dd-crumb { background: none; border: none; color: rgba(255,255,255,.85); font: inherit; cursor: pointer;
+                padding: 3px 6px; border-radius: 6px; text-decoration: underline; text-underline-offset: 2px; }
+    .dd-crumb:hover { background: rgba(255,255,255,.15); color: #fff; }
+    .dd-crumb.cur { color: #fff; font-weight: 800; text-decoration: none; cursor: default; }
+    .dd-crumb.cur:hover { background: none; }
+    .dd-sep { opacity: .6; }
+    .dd-x { background: none; border: none; color: #fff; font-size: 26px; cursor: pointer; line-height: 1; padding: 2px 8px; }
+    .dd-body { flex: 1; overflow-y: auto; padding: 16px; }
+    .dd-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+              background: #fff; border: 1px solid #E8EAF0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px;
+              font-size: 13px; color: #374151; }
+    .dd-n { font-size: 22px; font-weight: 900; color: var(--eg-orange); }
+    .dd-mix { color: #6B7280; }
+    .dd-report { background: var(--eg-orange); color: #fff; border: none; border-radius: 8px; padding: 8px 14px;
+                 font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .dd-report:hover { background: var(--eg-dark); }
+    .dd-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+    .dd-group { text-align: left; background: #fff; border: 1px solid #E8EAF0; border-left: 4px solid var(--eg-orange);
+                border-radius: 10px; padding: 9px 12px; cursor: pointer; font-family: inherit; }
+    .dd-group:hover { border-color: var(--eg-orange); background: var(--eg-light); }
+    .dd-gname { font-size: 12px; font-weight: 700; color: #1F2937; overflow-wrap: anywhere; }
+    .dd-gnum { font-size: 19px; font-weight: 900; color: var(--eg-orange); margin-top: 2px; }
+    .dd-gsub { font-size: 10.5px; color: #6B7280; }
+    .dd-m { background: #fff; border: 1px solid #E8EAF0; border-radius: 10px; padding: 10px 13px; margin-bottom: 8px; font-size: 12.5px; color: #374151; }
+    .dd-m-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .dd-m-date { font-weight: 800; color: #111827; margin-right: 2px; }
+    .dd-m-id { margin-left: auto; font-size: 10.5px; color: #9CA3AF; white-space: nowrap; }
+    .dd-m-who strong { color: #111827; }
+    .dd-m-dept { font-size: 10.5px; color: #1D4ED8; white-space: nowrap; }
+    .dd-m-sub { font-size: 11.5px; color: #6B7280; margin-top: 3px; }
+    .dd-m-links { margin-top: 6px; display: flex; gap: 14px; }
+    .dd-m-links a { color: #1D4ED8; font-weight: 700; text-decoration: none; font-size: 12px; }
+    .dd-more { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px dashed var(--eg-border); background: #fff;
+               color: var(--eg-orange); font: inherit; font-weight: 700; border-radius: 10px; cursor: pointer; }
+    .dd-empty { text-align: center; color: #9CA3AF; font-size: 13px; padding: 28px 0; }
+    @media (max-width: 960px) { .dd-body { padding: 12px; } .dd-groups { grid-template-columns: repeat(2, 1fr); } }
 
     /* Inside the dashboard: no sidebar and no bottom bar, and the top bar keeps
        only the date, the snapshot note and Refresh (the dashboard shows the title). */

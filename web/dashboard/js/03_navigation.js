@@ -6,11 +6,18 @@
     district: { title: 'District Meetings', sub: 'All meetings in your district' },
     zone:     { title: 'Zone Meetings',     sub: 'All meetings across your zone' },
     state:    { title: 'State Meetings',    sub: 'All meetings across the state' },
+    block:    { title: 'Block Meetings',    sub: 'All meetings in your block' },
     report:   { title: 'Analytics',         sub: '' }
   };
   var _VIEWS = ['create','manage','list','district','zone','state','report'];
   function isViewOn(v) { var el = document.getElementById('view-' + v); return !!(el && el.classList.contains('active')); }
-  function currentView() { for (var i = 0; i < _VIEWS.length; i++) if (isViewOn(_VIEWS[i])) return _VIEWS[i]; return ''; }
+  // Block Meetings is the District Meetings screen, filled with one block.
+  function currentView() {
+    for (var i = 0; i < _VIEWS.length; i++) {
+      if (isViewOn(_VIEWS[i])) return (_VIEWS[i] === 'district' && _dmMode === 'block') ? 'block' : _VIEWS[i];
+    }
+    return '';
+  }
 
   // ── Analytics: the portal pages inside the dashboard ─────────
   // Analytics used to leave the dashboard for report.html, and each of its
@@ -37,7 +44,9 @@
     showView('report', fromHistory);
     var n = document.getElementById('nav-an-' + section); if (n) n.classList.add('active');
     document.getElementById('topbar-title').textContent = AN_TOPBAR[section].title;
-    document.getElementById('topbar-sub').textContent   = AN_TOPBAR[section].sub;
+    // Below State the analytics are the person's own area (viewScope_ in 19_Analytics.gs).
+    document.getElementById('topbar-sub').textContent   = (section === 'overview' && SESSION.role !== 'State')
+      ? 'Meeting summary for your area' : AN_TOPBAR[section].sub;
     var full = document.getElementById('topbar-full'); if (full) full.href = AN_PAGE[section];
     var url = 'report.html?embed=1&view=' + section;
     var fr = document.getElementById('report-frame');
@@ -65,6 +74,8 @@
   try { if (history.state && history.state.egAnalytics) history.replaceState(null, ''); } catch (e) {}
 
   function showView(view, fromHistory) {
+    // Editing a meeting ends when the officer goes anywhere else.
+    if (view !== 'create' && EDIT_MID) exitEdit();
     var wasReport = isViewOn('report');
     if (wasReport && view !== 'report' && !fromHistory && history.state && history.state.egAnalytics) {
       _popTo = view;
@@ -77,21 +88,22 @@
       _prevView = currentView() || 'create';
       if (!fromHistory) { try { history.pushState({ egAnalytics: 1 }, ''); } catch (e) {} }
     }
-    _VIEWS.forEach(function(v) {
+    _VIEWS.concat('block').forEach(function(v) {
       var vEl = document.getElementById('view-' + v);
       var nEl = document.getElementById('nav-'  + v);
       if (vEl) vEl.classList.remove('active');
       if (nEl) nEl.classList.remove('active');
     });
     AN_VIEWS.forEach(function(s) { var n = document.getElementById('nav-an-' + s); if (n) n.classList.remove('active'); });
-    document.getElementById('view-' + view).classList.add('active');
+    document.getElementById('view-' + (view === 'block' ? 'district' : view)).classList.add('active');
     var _nv = document.getElementById('nav-' + view); if (_nv) _nv.classList.add('active');   // Analytics has four
     clearAlerts();
     document.getElementById('topbar-title').textContent = TOPBAR[view].title;
     document.getElementById('topbar-sub').textContent   = TOPBAR[view].sub;
     if (view === 'list')     loadReports();
     if (view === 'manage')   loadManageMeetings();
-    if (view === 'district') loadDistrictMeetings();
+    if (view === 'district') { _dmMode = 'district'; loadDistrictMeetings(); }
+    if (view === 'block')    { _dmMode = 'block';    loadDistrictMeetings(); }
     if (view === 'zone')     loadZoneMeetings();
     if (view === 'state')    loadStateMeetings();
     var _mc = document.querySelector('.main-content');

@@ -135,6 +135,7 @@ function buildReportPrompt(r) {
   if (b.leaderboard && b.leaderboard.length) L.push('Top districts by conducted: ' + b.leaderboard.slice(0,5).map(function(x){ return x.name + ' ' + x.conducted + ' (' + x.pct + '%)'; }).join(', '));
   if (r.byPurpose && r.byPurpose.length) L.push('Meeting purposes: ' + r.byPurpose.map(function(x){ return x.name + ' ' + x.count; }).join(', '));
   if (r.byStakeholder && r.byStakeholder.length) L.push('Stakeholder types met: ' + r.byStakeholder.map(function(x){ return x.name + ' ' + x.count; }).join(', '));
+  if (r.byDepartment && r.byDepartment.length) L.push('Departments met: ' + r.byDepartment.map(function(x){ return x.name + ' ' + x.count; }).join(', '));
   if (r.outcomes && r.outcomes.answered) {
     var oc = r.outcomes;
     L.push('Outcomes (reported by the officer, not inferred): ' + oc.concrete + ' of ' + oc.answered + ' meetings produced something concrete (' + oc.rate + '%), broken down as ' + oc.counts.map(function(x){ return x.name + ' ' + x.count; }).join(', '));
@@ -489,7 +490,7 @@ function askOneLine_(x) { return (x || '').toString().replace(/\s+/g, ' ').trim(
 // Every meeting, one record each, the furthest stage winning when an ID
 // appears in more than one sheet, the later row winning at equal stage.
 function askAllMeetings_() {
-  var byId = {}, emailOf = {};
+  var byId = {}, emailOf = {}, deptOf = {};
   function keep(m) {
     var old = byId[m.id];
     if (!old || (ASK_STATUS_RANK[m.status] || 0) >= (ASK_STATUS_RANK[old.status] || 0)) byId[m.id] = m;
@@ -498,6 +499,7 @@ function askAllMeetings_() {
   for (var i = 1; i < pd.length; i++) {
     var id = (pd[i][0] || '').toString().trim(); if (!id) continue;
     emailOf[id] = (pd[i][4] || '').toString().trim().toLowerCase();
+    deptOf[id] = (pd[i][COL_PLAN_DEPT - 1] || '').toString().trim();
     var st = (pd[i][13] || 'Planned').toString().trim();
     if (st !== 'Planned' && st !== 'Follow-up') continue;
     keep({ id:id, status:st, ts:askTs_(pd[i][5]), district:(pd[i][1]||'').toString().trim(),
@@ -509,11 +511,13 @@ function askAllMeetings_() {
   for (var j = 1; j < cd.length; j++) {
     var cid = (cd[j][0] || '').toString().trim(); if (!cid) continue;
     if (!emailOf[cid]) emailOf[cid] = (cd[j][4] || '').toString().trim().toLowerCase();
+    if (!deptOf[cid]) deptOf[cid] = (cd[j][COL_CON_DEPT - 1] || '').toString().trim();
     keep({ id:cid, status:'Conducted', ts:askTs_(cd[j][13]) || askTs_(cd[j][5]),
            district:(cd[j][1]||'').toString().trim(), block:(cd[j][COL_CON_SKBLOCK-1]||'').toString().trim(),
            officer:(cd[j][2]||'').toString().trim(), name:(cd[j][9]||'').toString().trim(),
            post:(cd[j][10]||'').toString().trim(), purpose:(cd[j][11]||'').toString().trim(),
            notes:askOneLine_(cd[j][15]), outcome:(cd[j][COL_CON_OUTCOME-1]||'').toString().trim(),
+           outcomeNote:askOneLine_(cd[j][COL_CON_OUTCOME_NOTE-1]),
            next:askOneLine_(cd[j][COL_TAG_NEXT-1]), category:(cd[j][COL_TAG_CAT-1]||'').toString().trim(),
            govtMom:askOneLine_(cd[j][COL_TAG_MOMSUM-1]) });
   }
@@ -535,7 +539,7 @@ function askAllMeetings_() {
            reason:askOneLine_(xc[c][15]) });
   }
   var out = [];
-  for (var key in byId) { byId[key].email = emailOf[key] || ''; out.push(byId[key]); }
+  for (var key in byId) { byId[key].email = emailOf[key] || ''; byId[key].dept = deptOf[key] || ''; out.push(byId[key]); }
   return out;
 }
 
@@ -636,9 +640,9 @@ function askRow_(m) {
            m.status === 'Postponed' || m.status === 'Cancelled' ? m.status + ' (was ' + when + ')' : m.status + ' for ' + when),
            (m.district || 'State level') + (m.block ? ' / ' + m.block : ''),
            'Officer: ' + (m.officer || '-'),
-           'Met: ' + (m.name || '-') + (m.post ? ', ' + m.post : '')];
+           'Met: ' + (m.name || '-') + (m.post ? ', ' + m.post : '') + (m.dept ? ' (' + m.dept + ')' : '')];
   if (m.purpose)  p.push('Purpose: ' + m.purpose);
-  if (m.outcome)  p.push('Outcome: ' + m.outcome);
+  if (m.outcome)  p.push('Outcome: ' + m.outcome + (m.outcomeNote ? ' (' + m.outcomeNote + ')' : ''));
   if (m.notes)    p.push('Notes: ' + m.notes);
   if (m.next)     p.push('Next: ' + m.next);
   if (m.govtMom)  p.push('Govt MoM: ' + m.govtMom);
@@ -665,7 +669,19 @@ function askRank_(question, lines) {
   return lines.slice().sort(function(a, b){ return (b.score - a.score) || (b.ts - a.ts); });
 }
 
+// Who may ask (Alok, 27 Dec 2026, as in Rajasthan): State, Zone and
+// District leads. A block officer's chatbot answered from their own
+// meetings only, which My Meetings already lists, and every question spends
+// the free AI allowance that tagging, escalations and the monthly report also
+// live on. The role is read from Employee_DB, so a change there counts at once.
+var ASK_ROLES = { State: 1, District: 1, Zone: 1 };
+function askAllowed_(session) {
+  var me = getEmployeeByEmail((session && session.email || '').toString().trim().toLowerCase());
+  var role = ((me && me.role) || (session && session.role) || '').toString();
+  return !!ASK_ROLES[role];
+}
 function askMeetings(session, question, history) {
+  if (!askAllowed_(session)) return { success:false, message:'FORBIDDEN' };
   question = askOneLine_(question).substring(0, 1000);
   if (question.length < 3) return { success:false, message:'Please type a question.' };
 

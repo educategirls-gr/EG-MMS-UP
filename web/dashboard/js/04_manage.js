@@ -11,7 +11,7 @@
     try { sessionStorage.setItem(_MANAGE_KEY, JSON.stringify(list)); } catch (e) {}
   }
 
-  function loadManageMeetings(force) {
+  function loadManageMeetings(force, then) {
     var now = Date.now();
     if (!force && _manageCache.data && (now - _manageCache.ts) < _CACHE_TTL) {
       renderManageMeetings(_manageCache.data);
@@ -28,6 +28,7 @@
       _manageCache = { data: list, ts: Date.now() };
       writeStoredManage(list);
       renderManageMeetings(list);
+      if (typeof then === 'function') then();
     }, function(e) {
       console.error('getMyMeetings failed:', e);
       if (stored && stored.length) return;    // already showing something usable
@@ -198,9 +199,11 @@
     document.getElementById('modal-mtg-title').textContent = m.adhikariName;
     document.getElementById('modal-mtg-sub').textContent   = 'Date: ' + m.date + (m.meetingTime ? '  ' + m.meetingTime : '') + ' | ' + m.meetingId;
     setModalPhase('options');
-    // Delete only while it is still a plan; the server checks the same.
-    var _delRow = document.getElementById('delete-meeting-row');
-    if (_delRow) _delRow.style.display = (!m.status || m.status === 'Planned' || m.status === 'Follow-up') ? '' : 'none';
+    // Edit while it has not been held, delete only while it is still a plan;
+    // the server checks the same.
+    var _plan = !m.status || m.status === 'Planned' || m.status === 'Follow-up';
+    document.getElementById('delete-meeting-row').style.display = (_plan || m.status === 'Postponed') ? '' : 'none';
+    document.getElementById('delete-meeting-btn').style.display = _plan ? '' : 'none';
     // Today by default, because most meetings are filed the day they happen,
     // but editable: plenty are filed a day or two later and the record should
     // carry the day the meeting actually took place. Never a future date.
@@ -216,13 +219,14 @@
     document.getElementById('c-kp-said').value = '';
     document.getElementById('c-kp-next').value = '';
     var _oc = document.getElementById('c-outcome'); if (_oc) _oc.value = '';
+    var _oco = document.getElementById('c-outcome-other'); if (_oco) _oco.value = '';
     var _cw = document.getElementById('c-commit-what'); if (_cw) _cw.value = '';
     var _cdu = document.getElementById('c-commit-due'); if (_cdu) _cdu.value = '';
     var _mm = document.getElementById('c-make-mom'); if (_mm) _mm.checked = false;
     var _kph = document.getElementById('c-kp-hint');
     if (_kph) { _kph.style.display = 'none'; _kph.dataset.warned = ''; }
     restoreConductDraft(m.meetingId);
-    syncCommitBox();
+    onOutcomeChange(true);
     onMomToggle();
     vnReset();
     paintAllCharNotes();

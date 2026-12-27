@@ -19,7 +19,8 @@
       } catch (e) { return null; }
     }
     var ME = signedIn();
-    if (!ME) return;
+    // State, Zone and District leads only; the server says the same.
+    if (!ME || ['State', 'District', 'Zone'].indexOf(ME.role) < 0) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var fab = $('cb-fab'), panel = $('cb-panel'), body = $('cb-body'), input = $('cb-in'), sendBtn = $('cb-send');
@@ -34,10 +35,8 @@
     } catch (e) {}
     function save() { try { sessionStorage.setItem(STORE, JSON.stringify({ token: ME.token, msgs: msgs.slice(-KEEP) })); } catch (e) {} }
 
-    var lead = ME.role === 'Field'
-      ? ['Meri pichhli meetings me kya hua?', 'Mere kaun se plan abhi pending hain?', 'Kis adhikari ne kya waada kiya?']
-      : ['Is mahine kis jile me sabse kam meetings hui?', 'Which offices have not been met for over 60 days?',
-         'BSA ke saath kya waade hue hain?', 'Pichhle mahine ki meetings ka saar batao'];
+    var lead = ['Is mahine kis jile me sabse kam meetings hui?', 'Which offices have not been met for over 60 days?',
+                'BSA ke saath kya waade hue hain?', 'Pichhle mahine ki meetings ka saar batao'];
 
     function fmt(t) {
       var lines = esc(t || '').split('\n'), out = '', list = false;

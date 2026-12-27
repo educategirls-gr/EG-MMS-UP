@@ -46,7 +46,7 @@
   function loading(on) {
     var b = document.getElementById('btn-submit');
     b.disabled = on;
-    b.innerHTML = on ? '<span class="spinner"></span>Saving...' : 'Save Meeting Plan';
+    b.innerHTML = on ? '<span class="spinner"></span>Saving...' : (EDIT_MID ? 'Save Changes' : 'Save Meeting Plan');
     _savingTimers.forEach(clearTimeout);
     _savingTimers = [];
     var note = document.getElementById('save-slow-note');
@@ -64,11 +64,12 @@
     say(8000,  'Still saving. The server is slow right now, please do not press Save again.');
     say(25000, 'Still saving. Nothing is lost, and pressing Save again would only file the meeting twice.');
   }
-  function resetForm() {
-    // Covers Reset and a successful save, which both land here.
-    clearPlanDraft();
+  function resetForm(keepDraft) {
+    // Covers Reset and a successful save, which both land here. Leaving an
+    // edit passes keepDraft, so a plan being typed before it is not lost.
+    if (keepDraft !== true && !EDIT_MID) clearPlanDraft();
     ['mt-h','mt-m','mt-ap','adhikariName','adhikariPost','otherPost',
-     'meetingPurpose','otherPurpose','meetingAgenda','colleagueName','colleaguePost'].forEach(function(id) {
+     'stakeholderType','meetingPurpose','otherPurpose','meetingAgenda','colleagueName','colleaguePost'].forEach(function(id) {
       var el = document.getElementById(id); if (el) el.value = '';
     });
     selectedMeetingType = '';
@@ -77,7 +78,7 @@
     document.querySelectorAll('.dur-btn').forEach(function(b) { b.classList.remove('selected'); });
     var today = dayStr();
     document.getElementById('meetingDate').value = today;
-    document.getElementById('meetingDate').min   = today;
+    document.getElementById('meetingDate').min   = dayStr(new Date(Date.now() - 864e5));   // a day back is allowed
     document.getElementById('row-other-post').style.display    = 'none';
     document.getElementById('row-other-purpose').style.display = 'none';
     document.getElementById('colleague-picker').style.display  = 'none';

@@ -63,7 +63,7 @@
   // never find out. So keep it as they type and put it back if the save fails.
   // Photos are deliberately not kept: five files at 3MB each would not fit in
   // browser storage, so the message says to pick them again.
-  var _DRAFT_FIELDS = ['ct-h','ct-m','ct-ap','c-kp-what','c-kp-said','c-kp-next','c-outcome','c-commit-what','c-commit-due','c-fu-date','cft-h','cft-m','cft-ap'];
+  var _DRAFT_FIELDS = ['ct-h','ct-m','ct-ap','c-kp-what','c-kp-said','c-kp-next','c-outcome','c-outcome-other','c-commit-what','c-commit-due','c-fu-date','cft-h','cft-m','cft-ap'];
   function draftKey(meetingId) {
     return 'eg_draft_' + ((SESSION && SESSION.email) || '') + '_' + (meetingId || '');
   }
@@ -129,6 +129,16 @@
     return { text: parts.join('\n'), what: what, said: said, next: next };
   }
 
+  // What the outcome asks for next: the task and date for a Commitment, and for
+  // "Other" what it was, in the officer's words.
+  function onOutcomeChange(keep) {
+    syncCommitBox();
+    var other = document.getElementById('c-outcome').value === 'Other';
+    var box = document.getElementById('c-outcome-other');
+    if (!box) return;
+    box.style.display = other ? '' : 'none';
+    if (!other && !keep) box.value = '';
+  }
   // The two commitment boxes show only for the outcome Commitment. What is
   // typed stays in them if the officer switches away and back.
   function syncCommitBox() {
@@ -165,6 +175,9 @@
     if (kpo.said.length < 20) { showModalAlert('conduct', 'Please write a little more in question 2. What the official said is the part that matters most.'); return; }
     var outcome = document.getElementById('c-outcome').value;
     if (!outcome) { showModalAlert('conduct', 'Please choose what came out of this meeting.'); return; }
+    if (outcome === 'Other' && !v('c-outcome-other')) {
+      showModalAlert('conduct', 'Please write what the outcome was.'); markFields(['c-outcome-other']); return;
+    }
     var commit = readCommitment(outcome, date);
     if (!commit.ok) { showModalAlert('conduct', commit.msg); return; }
 
@@ -272,6 +285,7 @@
       // read again here rather than passed along: empty unless the outcome is Commitment
       commitWhat: outcome === 'Commitment' ? readCommitment(outcome, date).what : '',
       commitDue:  outcome === 'Commitment' ? readCommitment(outcome, date).due  : '',
+      outcomeOther: outcome === 'Other' ? v('c-outcome-other') : '',
       skipMom: !(document.getElementById('c-make-mom') || {}).checked,
       followUp: followUp || null
     }, function(res) {

@@ -43,15 +43,21 @@
     'Introductory Meeting', 'Enrollment', 'Retention', 'Learning', 'Invitation',
     'Review Meeting', 'MPR Submission', 'DTF', 'School Liasioning', 'Courtesy Meeting'
   ];
-  var PURPOSES_KEY = 'eg_purposes_v1';
-  function purposesStored() {
+  // Departments live in the "Departments" tab of the sheet; kept the same way.
+  var DEPARTMENTS_DEFAULT = [
+    'Education Department', 'School', 'District Administration / Collectorate',
+    'Vikas Bhawan (CDO Office)', 'Panchayati Raj Department', 'Gram Panchayat',
+    'ICDS / Women and Child Development', 'Health Department', 'Development Partner', 'Other'
+  ];
+  var PURPOSES_KEY = 'eg_purposes_v1', DEPARTMENTS_KEY = 'eg_departments_v1';
+  function listStored_(key) {
     try {
-      var l = JSON.parse(localStorage.getItem(PURPOSES_KEY) || 'null');
+      var l = JSON.parse(localStorage.getItem(key) || 'null');
       return (l && l.length) ? l : null;
     } catch (e) { return null; }
   }
-  function purposesStore(list) {
-    try { localStorage.setItem(PURPOSES_KEY, JSON.stringify(list)); } catch (e) {}
+  function listStore_(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) {}
   }
   // Fill one dropdown from a list, keeping whatever is picked. A choice the new
   // list no longer has stays in the box rather than vanishing under the officer.
@@ -82,7 +88,8 @@
     }
   }
   // A null list leaves that dropdown as it is.
-  function fillPostPurpose(posts, purposes) {
+  function fillPlanLists(posts, purposes, depts) {
+    fillSelect_('stakeholderType', depts, 'Select Type / Department', null);
     fillSelect_('adhikariPost', posts, 'Select Post', null);
     fillSelect_('meetingPurpose', purposes, 'Select Purpose', 'Other (Specify)');
   }

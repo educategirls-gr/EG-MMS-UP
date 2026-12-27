@@ -38,6 +38,46 @@ function empMirrorRead_() {
   } catch (e) { return null; }
 }
 
+// Someone who covers several blocks has one row for each. The last row stays
+// the person's own district and block, as it always was: sign-in, the profile
+// and the plan form read that. "areas" lists all their rows as [district,
+// block] pairs, and is there only when there is more than one row.
+// Block Meetings and the block view of Analytics read areas.
+function empKeep_(map, em, rec) {
+  var old = map[em];
+  if (old) {
+    var areas = (old.areas || [[old.district, old.block]]).slice();
+    if (!areas.some(function(a) { return a[0] === rec.district && a[1] === rec.block; })) areas.push([rec.district, rec.block]);
+    if (areas.length > 1) rec.areas = areas;
+  }
+  map[em] = rec;
+}
+// Every block of a person, comma separated, each once.
+function empBlocks_(e) {
+  if (!e) return '';
+  if (!e.areas) return (e.block || '').toString();
+  var seen = {}, out = [];
+  e.areas.forEach(function(a) {
+    (a[1] || '').toString().split(',').forEach(function(b) {
+      b = b.trim();
+      if (b && !seen[b.toUpperCase()]) { seen[b.toUpperCase()] = 1; out.push(b); }
+    });
+  });
+  return out.join(', ');
+}
+// Every district a person has a row in or an additional charge of.
+function empDistricts_(e) {
+  if (!e) return [];
+  var seen = {}, out = [];
+  var ds = ((e.districts && e.districts.length) ? e.districts : [e.district]).slice();
+  (e.areas || []).forEach(function(a) { ds.push(a[0]); });
+  ds.forEach(function(d) {
+    d = (d || '').toString().trim();
+    if (d && !seen[d.toUpperCase()]) { seen[d.toUpperCase()] = 1; out.push(d); }
+  });
+  return out;
+}
+
 // The one place that opens the employee sheet. Returns null when Sheets will not
 // answer, so callers can fall back instead of treating an outage as "no staff".
 function empReadFromSheet_() {
@@ -56,7 +96,7 @@ function empReadFromSheet_() {
         var d = x.toString().trim();
         if (d && districts.map(function(z){ return z.toLowerCase(); }).indexOf(d.toLowerCase()) === -1) districts.push(d);
       });
-      map[em] = {
+      empKeep_(map, em, {
         district:    primaryDist,
         districts:   districts,
         block:       (data[i][1] || '').toString().trim(),
@@ -65,7 +105,7 @@ function empReadFromSheet_() {
         email:       (data[i][4] || '').toString().trim(),
         role:        normalizeRole_(data[i][5]),
         zone:        (data[i][6] || '').toString().trim()
-      };
+      });
     }
     return map;
   } catch (e) { sheetBreakerTrip_(); return null; }
