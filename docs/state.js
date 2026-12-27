@@ -2,7 +2,7 @@
 // title, the headings, the sidebar and the footers. There is a copy of EG-MMS
 // per state now (Rajasthan since 1 Oct 2026), so each says which one it is.
 // A new state's copy changes this one line, plus STATE_NAME and SITE_HOST at
-// the top of Code.gs, and nothing else.
+// the top of 01_Config.gs, and nothing else.
 var STATE_NAME = 'Uttar Pradesh';
 
 (function () {

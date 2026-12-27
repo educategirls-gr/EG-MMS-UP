@@ -3,7 +3,7 @@
 // judges the AI against the outcome the officer chose, and writes nothing.
 //   node scripts/tests/commit-dry-run.test.js
 const fs = require('fs');
-const src = fs.readFileSync('Code.gs', 'utf8');
+const src = require('./gs-source').source();
 function fnSrc(name) {
   const a = src.indexOf('function ' + name + '(');
   if (a < 0) throw new Error('missing ' + name);

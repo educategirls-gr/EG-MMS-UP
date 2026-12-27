@@ -3,7 +3,7 @@
 // docs/dashboard.html on fake inputs.
 //   node scripts/tests/commitment.test.js
 const fs = require('fs');
-const gs = fs.readFileSync('Code.gs', 'utf8');
+const gs = require('./gs-source').source();
 const page = fs.readFileSync('docs/dashboard.html', 'utf8');
 function fnSrc(src, name) {
   const a = src.indexOf('function ' + name + '(');

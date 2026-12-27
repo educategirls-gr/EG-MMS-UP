@@ -33,8 +33,8 @@ Browser (phone mostly)
    |
    |-- dataimpact.in  (GitHub Pages, static)
    |      index.html        sign-in
-   |      dashboard.html    the officer app
-   |      report.html + 3   the open analytics portal
+   |      dashboard.html    the officer app (built from web/dashboard/)
+   |      report.html + 3   the open analytics portal (built from web/report/)
    |      data/*.json       a snapshot of public data, rebuilt periodically
    |
    +-- Apps Script web app  (one URL, doGet and doPost)
@@ -49,7 +49,7 @@ Browser (phone mostly)
 
 | | |
 |---|---|
-| Backend | Google Apps Script, one file, `Code.gs`, about 5,900 lines |
+| Backend | Google Apps Script, 21 numbered files (`01_Config.gs` to `23_EmployeeLookup.gs`; 21 and 22 are not used yet) and `Setup.gs`. Until 27 Dec 2026 this was one file, `Code.gs` |
 | Frontend | Three hand written HTML pages, no framework, no build step for the app |
 | Database | One Google Spreadsheet, eight tabs |
 | Hosting | GitHub Pages on a custom domain, `dataimpact.in` |
@@ -146,7 +146,7 @@ Postponed keeps Original Date, New Date, Reason, Postponed At. Cancelled keeps R
 
 ### 5.1 Sign-in
 
-**Where:** `docs/index.html`, and `sendOTP`, `verifyOTP`, `loginPassword`, `setPassword` in `Code.gs`.
+**Where:** `docs/index.html`, and `sendOTP`, `verifyOTP`, `loginPassword`, `setPassword` in `06_Login.gs`.
 
 The first version was a code by email, every time. That meant two round trips through a slow front door plus however long the mail took, and each new code invalidated the one before it, so pressing the button again while waiting left you holding a dead code. On one bad morning it took nine codes to get in.
 
@@ -164,20 +164,20 @@ The first version was a code by email, every time. That meant two round trips th
 
 ### 5.2 Plan a meeting
 
-**Where:** `docs/dashboard.html`, `saveMeeting` in `Code.gs`.
+**Where:** `web/dashboard/js/08_plan_form.js`, `saveMeeting` in `08_PlanMeetings.gs`.
 
 Captures district, date, approximate time, duration, meeting type, the official by **post** rather than name, their block if they are block-level, purpose, agenda, an optional colleague, and optional documents.
 
 Decisions that took a while to get right:
 
-- **The district list is in the app, not fetched.** The same zone mapping as `ZONE_DISTRICTS` in `Code.gs` is duplicated in `dashboard.html` so the dropdown fills on first paint. The server is still asked in the background and its answer wins, so a district added on the server but not mirrored still appears, one round trip later. When a district is added it must be changed in both places.
+- **The district list is in the app, not fetched.** The same zone mapping as `ZONE_DISTRICTS` in `11_Districts.gs` is duplicated in `web/dashboard/js/01_setup.js` so the dropdown fills on first paint. The server is still asked in the background and its answer wins, so a district added on the server but not mirrored still appears, one round trip later. When a district is added it must be changed in both places.
 - **Time is mandatory**, because the calendar event was otherwise created at the wrong hour. Labelled "(Approx)".
 - **Validation names the missing field** and outlines it red. "Please fill all required fields" sent people hunting, usually because an unset AM/PM leaves the time blank while the hour and minute beside it look filled.
 - **The same plan twice is refused.** Same officer, official, date and purpose within ten minutes returns the existing meeting id instead of filing a second. This exists because one slow save became three meetings 105 and 43 seconds apart.
 
 ### 5.3 Conduct a meeting
 
-**Where:** the modal in `dashboard.html`, `conductMeeting` in `Code.gs`.
+**Where:** `web/dashboard/js/05_conduct.js`, `conductMeeting` in `09_ConductMeetings.gs`.
 
 Three questions rather than one free text box:
 
@@ -221,7 +221,7 @@ District filters accept several districts at once, as tap-on tap-off chips behin
 
 ### 5.6 The analytics portal
 
-**Where:** `docs/report.html` is the master. `build-pages.js` generates three more from it by swapping one marker line, `var PORTAL_VIEW = '...'; /* BUILD:VIEW */`.
+**Where:** the source is `web/report/`: `page.html`, `style.css` and `js/`. `build-pages.js` puts them together into `docs/report.html`, then generates three more from it by swapping one marker line, `var PORTAL_VIEW = '...'; /* BUILD:VIEW */`.
 
 | Page | Shows |
 |---|---|
@@ -230,7 +230,7 @@ District filters accept several districts at once, as tap-on tap-off chips behin
 | teamperformance.html | Who did how many, and coverage gaps |
 | stakeholders.html | Relationships by office, transfers, coverage |
 
-**After any edit to `report.html`, run `node build-pages.js` and commit all four.** Never hand edit the generated three.
+**After any edit to `web/report/`, run `node build-pages.js` and commit it with all four pages.** Never hand edit any of the four in `docs/`; `scripts/tests/page-build.test.js` fails until they match the source.
 
 **No login.** These pages read `docs/data/*.json`, a snapshot committed by a GitHub Action, and fall back to a live Apps Script call if the file is missing. The snapshot serves the same 242KB in half a second where Apps Script takes four to six. A chip shows the snapshot time and forces a live fetch if pressed.
 
@@ -383,15 +383,17 @@ point: a page served from a stale cache shows the stale number, and that is the
 only way anyone can tell that is what happened.
 
 **Bump it in all three files on every deploy**, `docs/index.html`,
-`docs/dashboard.html` and `docs/report.html`, then run `node build-pages.js`. A
+`web/dashboard/page.html` and `web/report/page.html`, then run `node build-pages.js`. A
 version number that stops moving is worse than none, because people start
 trusting it.
 
 **Traps that have cost time**
 
-- **Never run `clasp pull`.** `.clasp.json` has an absolute `rootDir`, so it writes `Code.js` and `Setup.js` next to the real `.gs` files and those get pushed as duplicate definitions.
-- **`clasp push` uploads every `.js` and `.html` in rootDir** unless `.claspignore` excludes it. A plain Node script at the root took the entire web app down once with `require is not defined`. `.claspignore` currently holds `docs/**`, `.git/**`, `*.md`, `.claspignore`, `build-pages.js`, `*.sh`, `scripts/**`, `.github/**`.
-- **Editing a form field: change `docs/dashboard.html`.** The root `MeetingForm.html` and `Index.html` are the legacy Apps Script frontend and are not what anyone sees.
+- **Never run `clasp pull`.** `.clasp.json` has an absolute `rootDir`, so it writes `01_Config.js`, `02_Cache.js` and so on next to the real `.gs` files and those get pushed as duplicate definitions.
+- **`clasp push` uploads every `.js` and `.html` in rootDir** unless `.claspignore` excludes it. A plain Node script at the root took the entire web app down once with `require is not defined`. `.claspignore` currently holds `docs/**`, `.git/**`, `*.md`, `.claspignore`, `build-pages.js`, `*.sh`, `scripts/**`, `.github/**`, `.claude/**`, `web/**`.
+- **The app page and the portal are built: edit `web/`, never `docs/dashboard.html` or `docs/report.html`.** Since 27 Dec 2026 the app's source is `web/dashboard/` (`page.html`, `style.css`, `js/01_setup.js` to `js/13_hindi.js`) and the portal's is `web/report/` the same way. `node build-pages.js` puts each together into the one page that goes live, exactly as before for the browser. A hand edit to a built page is lost at the next build.
+- **Run `node scripts/tests/run-all.js` before every push.** GitHub runs the same tests on each push and emails if one fails; it does not stop the website from publishing.
+- **Editing a form field: change `web/dashboard/page.html` (and the code in `web/dashboard/js/`), then build.** The root `MeetingForm.html` and `Index.html` are the legacy Apps Script frontend and are not what anyone sees.
 - **`appsscript.json` must keep `ANYONE_ANONYMOUS`.** A local copy once had `ANYONE` and pushing it would have changed who can reach the app.
 - **clasp's login reverts.** It stores one Google account; any `clasp login` on this machine overwrites it with the default browser account, which is not an editor on the gr-owned script.
 
@@ -404,6 +406,7 @@ Run these from the Apps Script editor.
 | Function | Use |
 |---|---|
 | `TRIGGER_status()` | Which jobs are installed |
+| `CACHE_clearAll()` | After editing the sheet by hand: everyone sees the change on their next refresh |
 | `BREAKER_status()` / `BREAKER_reset()` | Is the sheet being left alone; let requests back in |
 | `ROWS_status()` | Is the shared sheet copy filled |
 | `SHEET_sizes()` | Rows and columns per tab, without reading a cell |

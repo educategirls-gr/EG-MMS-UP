@@ -1159,10 +1159,10 @@
   var _myDistricts = [];   // full district list for this role's scope (State→all, Zone→zone's)
 
   // ── District list ────────────────────────────────────────────
-  // Same mapping as ZONE_DISTRICTS / STATE_EXTRA_DISTRICTS in Code.gs, kept here
+  // Same mapping as ZONE_DISTRICTS / STATE_EXTRA_DISTRICTS in 11_Districts.gs, kept here
   // so the Meeting District dropdown is ready the instant the page opens instead
   // of waiting for a round trip to Apps Script. WHEN A DISTRICT IS ADDED OR MOVED,
-  // CHANGE IT IN BOTH PLACES: Code.gs (ZONE_DISTRICTS) and here. The server is still
+  // CHANGE IT IN BOTH PLACES: 11_Districts.gs (ZONE_DISTRICTS) and here. The server is still
   // asked in the background and its answer wins, so a forgotten edit here only means
   // the dropdown is briefly out of date, never wrong once the answer lands.
   var ZONE_DISTRICTS = {
@@ -1181,7 +1181,7 @@
   // the page fills them at once and the server's answer, when it lands,
   // corrects them without touching what has been picked.
   //
-  // POSTS is a copy of the list in getDropdownData in Code.gs. WHEN A POST IS
+  // POSTS is a copy of the list in getDropdownData in 07_Dropdowns.gs. WHEN A POST IS
   // ADDED, CHANGE IT IN BOTH PLACES; a forgotten edit here only means the new
   // post appears one round trip later, never that it is missing.
   var POSTS = [
@@ -1244,7 +1244,7 @@
     fillSelect_('meetingPurpose', purposes, 'Select Purpose', 'Other (Specify)');
   }
 
-  // Mirrors getPlanDistricts() in Code.gs: this role's scope plus the state-only extras.
+  // Mirrors getPlanDistricts() in 06_Login.gs: this role's scope plus the state-only extras.
   function planDistrictsLocal() {
     var role = (SESSION && SESSION.role || '').toString().trim(), base = [];
     if (role === 'Zone') {

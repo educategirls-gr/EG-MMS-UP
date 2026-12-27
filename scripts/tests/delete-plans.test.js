@@ -3,7 +3,7 @@
 // Code.gs on a fake Plan Meetings sheet and a fake "Deleted Meetings" tab.
 //   node scripts/tests/delete-plans.test.js
 const fs = require('fs');
-const gs = fs.readFileSync('Code.gs', 'utf8');
+const gs = require('./gs-source').source();
 const page = fs.readFileSync('docs/dashboard.html', 'utf8');
 function fnSrc(name) {
   const a = gs.indexOf('function ' + name + '(');

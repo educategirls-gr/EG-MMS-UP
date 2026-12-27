@@ -2,7 +2,7 @@
 // the kinds of text officers actually type into the colleague box.
 //   node scripts/tests/colleagues.test.js
 const fs = require('fs');
-const src = fs.readFileSync('Code.gs', 'utf8');
+const src = require('./gs-source').source();
 function fnSrc(name) {
   const a = src.indexOf('function ' + name + '(');
   if (a < 0) throw new Error('missing ' + name);

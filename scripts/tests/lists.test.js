@@ -4,7 +4,7 @@
 // other is not.
 //   node scripts/tests/lists.test.js
 const fs = require('fs');
-const gs = fs.readFileSync('Code.gs', 'utf8');
+const gs = require('./gs-source').source();
 const page = fs.readFileSync('docs/dashboard.html', 'utf8');
 
 function arrayAfter(src, marker) {
