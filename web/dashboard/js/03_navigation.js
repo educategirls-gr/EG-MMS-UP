@@ -7,9 +7,10 @@
     zone:     { title: 'Zone Meetings',     sub: 'All meetings across your zone' },
     state:    { title: 'State Meetings',    sub: 'All meetings across the state' },
     block:    { title: 'Block Meetings',    sub: 'All meetings in your block' },
+    staff:    { title: 'Staff Manage',      sub: 'Add, transfer or remove staff' },
     report:   { title: 'Analytics',         sub: '' }
   };
-  var _VIEWS = ['create','manage','list','district','zone','state','report'];
+  var _VIEWS = ['create','manage','list','district','zone','state','staff','report'];
   function isViewOn(v) { var el = document.getElementById('view-' + v); return !!(el && el.classList.contains('active')); }
   // Block Meetings is the District Meetings screen, filled with one block.
   function currentView() {
@@ -106,6 +107,7 @@
     if (view === 'block')    { _dmMode = 'block';    loadDistrictMeetings(); }
     if (view === 'zone')     loadZoneMeetings();
     if (view === 'state')    loadStateMeetings();
+    if (view === 'staff')    admOpen();   // Staff Manage, or the Admin page's open tab
     var _mc = document.querySelector('.main-content');
     if (_mc) _mc.classList.toggle('analytics-on', view === 'report');
     var _full = document.getElementById('topbar-full');

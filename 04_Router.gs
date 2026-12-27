@@ -75,7 +75,8 @@ function apiResponse(e, method) {
     // Writes and heavy requests that the pages send only as a POST. Sign-in is
     // deliberately not in this list: it is left exactly as it is.
     var POST_ONLY = { saveMeeting:1, updateMeeting:1, conductMeeting:1, postponeMeeting:1, cancelMeeting:1, uploadGovtMom:1,
-                      askMeetings:1, transcribeVoice:1, sendMeetingFeedback:1 };
+                      askMeetings:1, transcribeVoice:1, sendMeetingFeedback:1, staffSave:1, staffRemove:1,
+                      staffSetAccess:1, adminListChange:1 };
 
     // Turned away at the door while the document is unreachable, so the queue
     // can empty. Signing in is on the allowed list and keeps working.
@@ -143,6 +144,14 @@ function apiResponse(e, method) {
                  : getDistrictAllMeetings(resolveActiveDistrict_(session, e.parameter.district));
         }
         else if (action === 'getBlockAllMeetings')  result = blockMeetingsFor_(session);
+        // Staff Manage page: each checks isStaffAdmin_ itself (FORBIDDEN otherwise).
+        else if (action === 'staffList')        result = staffList(session);
+        else if (action === 'staffSave')        result = body.rec ? staffSave(session, body) : { success:false, message:'BODY_MISSING' };
+        else if (action === 'staffRemove')      result = body.email ? staffRemove(session, body) : { success:false, message:'BODY_MISSING' };
+        else if (action === 'staffSetAccess')   result = body.email ? staffSetAccess(session, body) : { success:false, message:'BODY_MISSING' };
+        // Admin page, Lists: each checks listsAllowed_ itself (owners, and whoever they make an Admin).
+        else if (action === 'adminLists')       result = adminLists(session);
+        else if (action === 'adminListChange')  result = body.list ? adminListChange(session, body) : { success:false, message:'BODY_MISSING' };
         else if (action === 'getStateAllMeetings')  result = (role === 'State')
                                                        ? getStateAllMeetings()
                                                        : { success: false, message: 'FORBIDDEN' };

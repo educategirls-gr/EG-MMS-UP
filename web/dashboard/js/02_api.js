@@ -232,7 +232,7 @@
 
     // Posts and purposes straight from the page, so the form is usable at once,
     // and a saved draft can go back in now rather than after the round trip.
-    fillPlanLists(POSTS, listStored_(PURPOSES_KEY) || PURPOSES_DEFAULT, listStored_(DEPARTMENTS_KEY) || DEPARTMENTS_DEFAULT);
+    fillPlanLists(listStored_(POSTS_KEY) || POSTS, listStored_(PURPOSES_KEY) || PURPOSES_DEFAULT, listStored_(DEPARTMENTS_KEY) || DEPARTMENTS_DEFAULT);
     bindPlanDraft();
     restorePlanDraftOnce();
 

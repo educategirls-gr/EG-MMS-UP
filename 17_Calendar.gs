@@ -155,6 +155,7 @@ function calendarJob() {
   try { EMP_refreshMirror(); } catch (e) {}
   try { PURPOSE_refresh(); }   catch (e) {}
   try { DEPT_refresh(); }      catch (e) {}
+  try { POSTS_refresh(); }     catch (e) {}
   return syncCalendarEvents('live', 30);
 }
 function installCalendarTrigger() {

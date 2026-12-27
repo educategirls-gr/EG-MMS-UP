@@ -1,5 +1,6 @@
-// The post list is written twice: in getDropdownData (Code.gs) and as POSTS in
-// docs/dashboard.html, so the dropdown fills without waiting for the server.
+// The starting post list is written twice: as POSTS_DEFAULT in 07_Dropdowns.gs
+// and as POSTS in docs/dashboard.html, so the dropdown fills without waiting for
+// the server. (The list in use is the sheet's, see admin-lists.test.js.)
 // Same for the zone districts. This fails when one copy is edited and the
 // other is not.
 //   node scripts/tests/lists.test.js
@@ -23,9 +24,9 @@ function objectAfter(src, marker) {
 const fails = [];
 const ok = (label, cond, extra) => { console.log((cond ? 'ok   ' : 'FAIL ') + label + (cond ? '' : '   ' + (extra || ''))); if (!cond) fails.push(label); };
 
-const serverPosts = arrayAfter(gs, 'var stakeholders = [');
+const serverPosts = arrayAfter(gs, 'var POSTS_DEFAULT = [');
 const pagePosts = arrayAfter(page, 'var POSTS = [');
-ok('post list on the page matches getDropdownData in Code.gs',
+ok('the starting post list on the page matches POSTS_DEFAULT on the server',
    JSON.stringify(serverPosts) === JSON.stringify(pagePosts),
    'only in Code.gs: ' + serverPosts.filter(p => !pagePosts.includes(p)).join(', ') +
    ' | only on the page: ' + pagePosts.filter(p => !serverPosts.includes(p)).join(', '));

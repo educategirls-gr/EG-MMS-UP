@@ -26,6 +26,7 @@
       forceLogout('Your access has been revoked. Please contact Admin.');
       return;
     }
+    stShowNav(!!(data && data.canManageStaff), !!(data && data.canManageLists));
     _blocksByDistrict = (data && data.blocksByDistrict) || {};
     _metBefore = (data && data.metBefore) || [];
     refreshBlockOptions();
@@ -38,6 +39,7 @@
     var srvPosts    = (data && data.stakeholders && data.stakeholders.length) ? data.stakeholders : null;
     var srvPurposes = (data && data.purposes && data.purposes.length) ? data.purposes : null;
     var srvDepts    = (data && data.departments && data.departments.length) ? data.departments : null;
+    if (srvPosts)    listStore_(POSTS_KEY, srvPosts);
     if (srvPurposes) listStore_(PURPOSES_KEY, srvPurposes);
     if (srvDepts)    listStore_(DEPARTMENTS_KEY, srvDepts);
     fillPlanLists(srvPosts, srvPurposes, srvDepts);

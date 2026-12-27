@@ -21,7 +21,7 @@ function firstDiff(x, y) {
 }
 
 // How many parts each page is cut into: style.css plus the js files.
-const PARTS = { dashboard: 14, report: 10 };
+const PARTS = { dashboard: 15, report: 10 };
 
 Object.keys(PAGES).forEach(function(name) {
   const p = PAGES[name], web = 'web/' + name, doc = 'docs/' + name + '.html';

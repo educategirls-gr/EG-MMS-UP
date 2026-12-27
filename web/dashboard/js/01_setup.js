@@ -24,9 +24,9 @@
   // the page fills them at once and the server's answer, when it lands,
   // corrects them without touching what has been picked.
   //
-  // POSTS is a copy of the list in getDropdownData in 07_Dropdowns.gs. WHEN A POST IS
-  // ADDED, CHANGE IT IN BOTH PLACES; a forgotten edit here only means the new
-  // post appears one round trip later, never that it is missing.
+  // Posts really live in the "Stakeholder Type " tab of the sheet and can be
+  // changed on the Admin page. This copy (the same as POSTS_DEFAULT in
+  // 07_Dropdowns.gs) is only for a phone's very first visit, like the two below.
   var POSTS = [
     'ACS', 'DGSE', 'UIC', 'SPD', 'ASPD', 'JD',
     'Development Partner Cell',
@@ -49,7 +49,7 @@
     'Vikas Bhawan (CDO Office)', 'Panchayati Raj Department', 'Gram Panchayat',
     'ICDS / Women and Child Development', 'Health Department', 'Development Partner', 'Other'
   ];
-  var PURPOSES_KEY = 'eg_purposes_v1', DEPARTMENTS_KEY = 'eg_departments_v1';
+  var POSTS_KEY = 'eg_posts_v1', PURPOSES_KEY = 'eg_purposes_v1', DEPARTMENTS_KEY = 'eg_departments_v1';
   function listStored_(key) {
     try {
       var l = JSON.parse(localStorage.getItem(key) || 'null');

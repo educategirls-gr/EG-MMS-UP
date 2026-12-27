@@ -49,9 +49,9 @@ Browser (phone mostly)
 
 | | |
 |---|---|
-| Backend | Google Apps Script, 21 numbered files (`01_Config.gs` to `23_EmployeeLookup.gs`; 21 and 22 are not used yet) and `Setup.gs`. Until 27 Dec 2026 this was one file, `Code.gs` |
+| Backend | Google Apps Script, 22 numbered files (`01_Config.gs` to `23_EmployeeLookup.gs`; 22 is not used yet) and `Setup.gs`. Until 27 Dec 2026 this was one file, `Code.gs` |
 | Frontend | Three hand written HTML pages, no framework, no build step for the app |
-| Database | One Google Spreadsheet, eight tabs |
+| Database | One Google Spreadsheet, nine tabs, and three more the app writes as a record |
 | Hosting | GitHub Pages on a custom domain, `dataimpact.in` |
 | Deployment | `clasp` for the script, `git push` for the site |
 | Runs as | `gr@educategirls.ngo`, web app access `ANYONE_ANONYMOUS` |
@@ -79,7 +79,7 @@ That decision has three consequences that shape the whole system:
 
 ## 4. Data model
 
-One spreadsheet, `1a7068K07gE40PLkxIs39A6OJvalCK7IgDJTZB5NQH40`, eight tabs.
+One spreadsheet, `1a7068K07gE40PLkxIs39A6OJvalCK7IgDJTZB5NQH40`, nine tabs, and three more that the app writes as a record: Deleted Meetings, Staff Changes and Removed Staff.
 
 A meeting starts life as a row in **Plan Meetings** and stays there for its whole life; its `Status` column is what changes. When it is conducted, a second row is written to **Conducted Meetings** holding everything the officer wrote. Postponed and Cancelled work the same way. So Plan Meetings is the register of what exists, and the other three are the record of what happened.
 
@@ -95,7 +95,7 @@ A meeting starts life as a row in **Plan Meetings** and stays there for its whol
 | F | Meeting Date | |
 | G | Meeting Time | Forced to text so Sheets does not reparse it |
 | H | Duration | |
-| I | Meeting Type | One-on-One, Joint Visit, Group Meeting, Dept. Review, Field Visit |
+| I | Meeting Type | One-on-One, Group/Joint Meeting, Field Visit. Older rows say Group Meeting, Joint Visit or Dept. Review and are counted as Group/Joint Meeting |
 | J | Stakeholder Name | |
 | K | Stakeholder Post | The one that matters, see Relationships below |
 | L | Meeting Purpose | |
@@ -108,6 +108,7 @@ A meeting starts life as a row in **Plan Meetings** and stays there for its whol
 | V | Documents folder URL | |
 | W | Calendar Event ID | `COL_CAL_EVENT` |
 | X | Stakeholder Block | `COL_PLAN_SKBLOCK` |
+| Y | Department | `COL_PLAN_DEPT`, added to the sheet the first time one is saved |
 
 ### Conducted Meetings
 
@@ -127,6 +128,9 @@ A-M mirror the plan row, then:
 | AD | Escalation Sent At (`COL_ESC_SENT`) |
 | AE | Stakeholder Block (`COL_CON_SKBLOCK`) |
 | AF | Outcome (`COL_CON_OUTCOME`) |
+| AG, AH | What the official will do, and by when, for the outcome Commitment |
+| AI | Department (`COL_CON_DEPT`) |
+| AJ | What "Other" was, for the outcome Other (`COL_CON_OUTCOME_NOTE`) |
 
 Column U against column N is worth noting: it makes back-dating visible. A meeting held on the 19th and filed on the 25th shows both.
 
@@ -136,9 +140,11 @@ District, Block, Employee Name, Designation, Email, Role, Zone, **Additional Dis
 
 `Role` is one of State, Zone, District, Field and decides what a person can see. `Additional Districts` (column H) is how one person holds charge of more than one district; it is comma or semicolon separated and the names must match exactly, including the space in `LAKHIMPUR KHERI`.
 
-### Postponed, Cancelled, Officials, Stakeholder Type, Meeting Purpose
+**One person, one row for each block.** A block officer with three blocks has three rows, sometimes in two districts. The last row is the one sign-in reads: its district is the person's main district, the one their meetings are saved under. All the rows together decide which blocks they see (`empKeep_`, `areas`). For staff the Zone column is the unit their district works under; only for a zone lead is it the zone. Some district rows have District and Block merged into one cell. Change staff from the Staff Manage page (5.10), which takes care of all of this.
 
-Postponed keeps Original Date, New Date, Reason, Postponed At. Cancelled keeps Reason and Cancelled At. The last three are small reference lists.
+### Postponed, Cancelled, Officials, Stakeholder Type, Meeting Purpose, Departments
+
+Postponed keeps Original Date, New Date, Reason, Postponed At. Cancelled keeps Reason and Cancelled At. The other four are small reference lists. The last three fill the plan form's dropdowns and can be changed on the Admin page; the tab called "Stakeholder Type " (with a space at the end) holds the **posts**.
 
 ---
 
@@ -279,13 +285,19 @@ That first line was missing once and a senior received an escalation about a mee
 |---|---|---|
 | `taggingJob` | hourly | Tags up to 12 untagged meetings; exits in a second when there is nothing |
 | `escalationJob` | hourly | Sends escalations for meetings the rule selects |
-| `calendarJob` | hourly | Creates calendar events, and refreshes the employee and purpose mirrors |
+| `calendarJob` | hourly | Creates calendar events, and refreshes the copies of the employee list and the three dropdown lists |
 | `monthlyReportJob` | 1st, 7am | Emails the monthly report, scoped per recipient |
 | `nudgeJob` | Mondays | Built, not installed. Revisit around mid-October. |
 
 `TRIGGER_status()` lists what is actually installed. `TRIGGERS_pauseHourly()` and `TRIGGERS_restoreHourly()` take the hourly three off and put them back exactly as they were.
 
-### 5.10 The monthly report
+### 5.10 Admin page (Staff and Lists)
+
+The menu item is **Staff Manage** for staff admins and **Admin** for the owners and for anyone an owner has made an Admin. The owners (`STAFF_OWNERS` in `21_StaffManage.gs`, plus gr@) choose each person's access on that person's row in the Staff tab: *No access*, *Staff Manage* (add, transfer, remove staff; Script Property `STAFF_ADMINS`), or *Admin* (that and the Lists tab; also in Script Property `LISTS_ADMINS`). At the start only the owners have any.
+
+The page shows one person with all their blocks and writes only that person's rows, checking the email in each row just before it writes. There is no official block list for UP, so a block nobody has can be typed and is accepted after a question. Every change, to staff, access or lists, is logged in the Staff Changes tab; the Staff tab shows the staff and access changes, the Lists tab the list changes. Someone removed has all their rows copied to Removed Staff first. Tests: `staff-manage.test.js`, `admin-lists.test.js`; local look: `node scripts/tests/make-staff-harness.js`.
+
+### 5.11 The monthly report
 
 Emailed on the 1st, scoped to the recipient: state level gets the whole state, a district lead their district, a zone lead their zone. It carries performance by zone, a district leaderboard, participation, outcomes, relationships, and an AI-written narrative.
 
@@ -391,7 +403,7 @@ trusting it.
 
 - **Never run `clasp pull`.** `.clasp.json` has an absolute `rootDir`, so it writes `01_Config.js`, `02_Cache.js` and so on next to the real `.gs` files and those get pushed as duplicate definitions.
 - **`clasp push` uploads every `.js` and `.html` in rootDir** unless `.claspignore` excludes it. A plain Node script at the root took the entire web app down once with `require is not defined`. `.claspignore` currently holds `docs/**`, `.git/**`, `*.md`, `.claspignore`, `build-pages.js`, `*.sh`, `scripts/**`, `.github/**`, `.claude/**`, `web/**`.
-- **The app page and the portal are built: edit `web/`, never `docs/dashboard.html` or `docs/report.html`.** Since 27 Dec 2026 the app's source is `web/dashboard/` (`page.html`, `style.css`, `js/01_setup.js` to `js/13_hindi.js`) and the portal's is `web/report/` the same way. `node build-pages.js` puts each together into the one page that goes live, exactly as before for the browser. A hand edit to a built page is lost at the next build.
+- **The app page and the portal are built: edit `web/`, never `docs/dashboard.html` or `docs/report.html`.** Since 27 Dec 2026 the app's source is `web/dashboard/` (`page.html`, `style.css`, `js/01_setup.js` to `js/14_staff_manage.js`) and the portal's is `web/report/` the same way. `node build-pages.js` puts each together into the one page that goes live, exactly as before for the browser. A hand edit to a built page is lost at the next build.
 - **Run `node scripts/tests/run-all.js` before every push.** GitHub runs the same tests on each push and emails if one fails; it does not stop the website from publishing.
 - **Editing a form field: change `web/dashboard/page.html` (and the code in `web/dashboard/js/`), then build.** The root `MeetingForm.html` and `Index.html` are the legacy Apps Script frontend and are not what anyone sees.
 - **`appsscript.json` must keep `ANYONE_ANONYMOUS`.** A local copy once had `ANYONE` and pushing it would have changed who can reach the app.
@@ -414,7 +426,7 @@ Run these from the Apps Script editor.
 | `SHEET_probe()` | Does a new sheet open, does ours |
 | `EMP_refreshMirror()` | Refresh the sign-in copy after changing the employee sheet |
 | `EMP_mirrorStatus()` | How many people are in the copy, and when it was taken |
-| `PURPOSE_refresh()` | Refresh the purpose list |
+| `PURPOSE_refresh()` / `POSTS_refresh()` / `DEPT_refresh()` | Refresh a dropdown list after editing its tab by hand (the Admin page does it by itself) |
 | `PW_status()` / `PW_clear("email")` | Who has set a password; clear one |
 | `LOGIN_debug("email")` | Mail quota left, employee lookup, triggers, waiting code |
 | `NOTE_quality()` | Note length distribution and repeats |

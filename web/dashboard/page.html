@@ -72,6 +72,11 @@
       <span class="nav-icon">🗺️</span><span>State Meetings</span>
     </div>
     <!-- The analytics portal, shown inside the dashboard (see showAnalytics) -->
+    <!-- Only for STAFF_ADMINS: shown when getDropdownData says canManageStaff.
+         Called Admin, with a Lists tab, for those it also says canManageLists. -->
+    <div class="nav-item" id="nav-staff" onclick="showView('staff')" style="display:none;">
+      <span class="nav-icon" id="nav-staff-icon">👤</span><span id="nav-staff-label">Staff Manage</span>
+    </div>
     <div class="nav-label" style="margin-top:10px;">Analytics</div>
     <div class="nav-item" id="nav-an-overview" onclick="showAnalytics('overview')">
       <span class="nav-icon">📊</span><span>Overview</span>
@@ -89,7 +94,7 @@
   </div>
   <div class="sidebar-bottom">
     <button class="btn-logout" onclick="logout()">🚪 Logout</button>
-    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.50 &middot; 27 Dec 2026</div>
+    <div style="text-align:center;font-size:11px;color:#9CA3AF;margin-top:10px;">Version 1.51 &middot; 27 Dec 2026</div>
   </div>
 </div>
 
@@ -292,6 +297,103 @@
         <div class="card-title" style="background:#B45309;">⚙️ Manage Meetings</div>
         <div id="manage-content">
           <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Staff Manage: add / edit / remove one person -->
+    <div id="staff-overlay" class="modal-overlay" style="display:none;" onclick="stClose()"></div>
+    <div id="staff-modal" class="modal-box" style="display:none;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="st-m-title">Add Staff</div>
+          <div class="modal-sub"   id="st-m-sub"></div>
+        </div>
+        <button class="modal-close" onclick="stClose()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="st-form">
+          <div class="form-row">
+            <div class="field">
+              <label>Name <span class="req">*</span></label>
+              <input type="text" id="st-f-name" maxlength="80" autocomplete="off">
+            </div>
+            <div class="field">
+              <label>Email <span class="req">*</span></label>
+              <input type="text" id="st-f-email" inputmode="email" autocomplete="off" placeholder="name@educategirls.ngo">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Designation <span class="req">*</span></label>
+              <input type="text" id="st-f-desig" list="st-desig-list" maxlength="80" autocomplete="off">
+              <datalist id="st-desig-list"></datalist>
+            </div>
+            <div class="field">
+              <label>Role <span class="req">*</span></label>
+              <select id="st-f-role" onchange="stRoleChanged()">
+                <option value="Field">Field</option>
+                <option value="District">District</option>
+                <option value="Zone">Zone</option>
+                <option value="State">State</option>
+              </select>
+            </div>
+          </div>
+          <!-- Which rows show depends on the role: see stRoleChanged -->
+          <div class="form-row" id="st-zone-row" style="display:none;">
+            <div class="field full">
+              <label>Zone <span class="req">*</span></label>
+              <select id="st-f-zone"></select>
+            </div>
+          </div>
+          <div class="form-row" id="st-dist-row">
+            <div class="field full">
+              <label>District <span class="req">*</span></label>
+              <select id="st-f-district" onchange="stDistrictChanged()"></select>
+              <div id="st-dist-hint" class="st-sub">Pick a district, then tick its blocks. For blocks in another district, change the district and tick those too.</div>
+            </div>
+          </div>
+          <div class="form-row" id="st-blocks-row">
+            <div class="field full">
+              <label>Blocks <span class="req">*</span></label>
+              <div id="st-f-chosen" class="st-chosen"></div>
+              <div id="st-f-blocks" class="st-checks"></div>
+              <div id="st-newblock-row" class="st-newblock">
+                <input type="text" id="st-f-newblock" maxlength="40" autocomplete="off" placeholder="Block not in the list? Type it here" onkeydown="if (event.key === 'Enter') stAddBlock()">
+                <button type="button" class="st-btn" onclick="stAddBlock()">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <!-- Only when the blocks are in more than one district -->
+          <div class="form-row" id="st-main-row" style="display:none;">
+            <div class="field full">
+              <label>Main District <span class="req">*</span></label>
+              <select id="st-f-main" onchange="_st.main = this.value"></select>
+              <div class="st-sub">Their meetings are saved under this district.</div>
+            </div>
+          </div>
+          <div class="form-row" id="st-addl-row" style="display:none;">
+            <div class="field full">
+              <label>Additional Districts <span style="color:#9CA3AF;font-weight:400">(optional)</span></label>
+              <div id="st-f-addl" class="st-checks"></div>
+            </div>
+          </div>
+          <div id="st-f-alert" class="alert alert-error"></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap;">
+            <button class="btn-reset" onclick="stClose()">Cancel</button>
+            <button class="btn-submit" id="st-f-save" onclick="stSave()" style="padding:10px 24px;">Save</button>
+          </div>
+        </div>
+        <div id="st-remove" style="display:none;">
+          <p id="st-r-who" style="font-size:14px;margin:0 0 10px;color:#111827;"></p>
+          <p style="font-size:12.5px;color:#6B7280;margin:0 0 14px;">Their sign-in stops at once. Their meetings stay as they are, and their row is kept in the Removed Staff tab of the sheet.</p>
+          <label>Reason <span style="color:#9CA3AF;font-weight:400">(optional)</span></label>
+          <input type="text" id="st-r-reason" maxlength="300" placeholder="e.g. Left the organisation">
+          <div id="st-r-alert" class="alert alert-error" style="margin-top:12px;"></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
+            <button class="btn-reset" onclick="stClose()">Cancel</button>
+            <button class="btn-submit" id="st-r-btn" onclick="stRemove()" style="padding:10px 24px;background:#B91C1C;">🗑 Remove</button>
+          </div>
         </div>
       </div>
     </div>
@@ -642,6 +744,64 @@
       </div>
     </div>
 
+    <!-- View: Staff Manage (STAFF_ADMINS only; the server checks every action).
+         For canManageLists it is the Admin page: a Staff tab (this, unchanged) and a Lists tab. -->
+    <div id="view-staff" class="view">
+      <div id="adm-tabs" class="adm-tabs" style="display:none;">
+        <button type="button" class="adm-tab on" id="adm-tab-staff" onclick="admSwitch('staff')">👤 Staff</button>
+        <button type="button" class="adm-tab" id="adm-tab-lists" onclick="admSwitch('lists')">📋 Lists</button>
+      </div>
+      <div id="adm-staff">
+      <div class="card">
+        <div class="card-title" style="background:#7B1010;">👤 Staff Manage</div>
+        <div class="rep-search-bar">
+          <select id="st-district" onchange="stRender()" style="flex:0 1 190px;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Districts</option>
+          </select>
+          <select id="st-role" onchange="stRender()" style="flex:0 1 130px;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;">
+            <option value="">All Roles</option>
+            <option value="Field">Field</option>
+            <option value="District">District</option>
+            <option value="Zone">Zone</option>
+            <option value="State">State</option>
+          </select>
+          <input type="text" id="st-search" placeholder="Search name, email, block, designation..." oninput="stRender()">
+          <button class="btn-submit" onclick="stOpen('add')" style="padding:9px 18px;font-size:13px;">+ Add Staff</button>
+        </div>
+        <div id="st-count" style="font-size:12px;color:#6B7280;margin-bottom:4px;"></div>
+        <div id="st-content">
+          <div class="empty-state"><div class="empty-icon">&#9203;</div><p>Loading...</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="background:#374151;">🕘 Recent Changes</div>
+        <div id="st-log"></div>
+      </div>
+      </div>
+
+      <!-- Admin, Lists tab: the dropdown lists of the plan form  -->
+      <div id="adm-lists" style="display:none;">
+        <div class="card">
+          <div class="card-title" style="background:#0F766E;">📋 Plan Form Lists</div>
+          <div id="ls-pick" class="adm-picks"></div>
+          <p class="ls-note">Removing an item only takes it out of the plan form's dropdown. Meetings already saved keep it as they are. A change shows in the form the next time it is opened.</p>
+          <div class="rep-search-bar">
+            <input type="text" id="ls-new" maxlength="100" placeholder="Type a new item" onkeydown="if (event.key === 'Enter') lsAdd()" style="flex:2 1 240px;">
+            <select id="ls-after" style="flex:1 1 170px;padding:8px 10px;font-size:13px;border:1.5px solid #E5E7EB;border-radius:8px;background:#fff;"></select>
+            <button type="button" class="btn-submit" id="ls-add-btn" onclick="lsAdd()" style="padding:9px 18px;font-size:13px;">+ Add</button>
+          </div>
+          <div id="ls-count" style="font-size:12px;color:#6B7280;margin-bottom:4px;"></div>
+          <div id="ls-content">
+            <div class="empty-state"><div class="empty-icon">&#9203;</div><p>Loading...</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="background:#374151;">🕘 Recent Changes</div>
+          <div id="ls-log"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- View: Zone Meetings (Zone role only) -->
     <div id="view-zone" class="view">
       <div class="card">
@@ -696,6 +856,7 @@
 <!-- @include js/10_plan_tools.js -->
 <!-- @include js/11_helpers.js -->
 <!-- @include js/12_ui.js -->
+<!-- @include js/14_staff_manage.js -->
 </script>
 
 <script>

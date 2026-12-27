@@ -71,9 +71,63 @@ function uniqList_(list) {
   list.forEach(function(v) { var k = v.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(v); } });
   return out;
 }
+// ── Posts, read the same way ─────────────────────────────────────────────
+// Since 27 Dec 2026 the posts come from the "Stakeholder Type " tab (in UP that
+// tab holds posts; its name ends in a space), so the Admin page can change
+// them. POSTS_DEFAULT is what the form always offered, for the day the sheet
+// does not answer and there is no copy yet. "Other" is always offered, because
+// the box for typing a post that is not in the list opens from it.
+var POSTS_DEFAULT = [
+  'ACS', 'DGSE', 'UIC', 'SPD', 'ASPD', 'JD',
+  'Development Partner Cell',
+  'BSA', 'DC- Gender', 'DC-Training', 'DC- MIS',
+  'DC- Community', 'DC-IED',
+  'District Collector', 'CDO', 'DIET Principal',
+  'ABSA', 'ARP', 'Head Teacher', 'Teacher', 'Other'
+];
+var POSTS_KEY = 'POSTS_MIRROR';
+function postsRead_() {
+  var cache = CacheService.getScriptCache(), list = null;
+  try { list = JSON.parse(cache.get('EG_POSTS') || 'null'); } catch (e) {}
+  if (!list || !list.length) {
+    try { list = JSON.parse(PropertiesService.getScriptProperties().getProperty(POSTS_KEY) || 'null'); } catch (e2) {}
+    if (list && list.length) { try { cache.put('EG_POSTS', JSON.stringify(list), 600); } catch (e3) {} }
+  }
+  if (!list || !list.length) {
+    list = postsReadFromSheet_();
+    if (list && list.length) postsWrite_(list);
+  }
+  if (!list || !list.length) return POSTS_DEFAULT.slice();
+  return list.some(function(p) { return /^other$/i.test(p); }) ? list : list.concat('Other');
+}
+function postsReadFromSheet_() {
+  try {
+    var ws = listsSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'Stakeholder Type');   // with or without the space
+    if (!ws) return null;
+    var d = ws.getDataRange().getValues(), out = [];
+    for (var i = 1; i < d.length; i++) { if (d[i][0]) out.push(d[i][0].toString().trim()); }
+    return uniqList_(out);
+  } catch (e) { return null; }
+}
+function postsWrite_(list) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(POSTS_KEY, JSON.stringify(list));
+    CacheService.getScriptCache().put('EG_POSTS', JSON.stringify(list), 600);
+    return list.length;
+  } catch (e) { return 0; }
+}
+// Editor helper: refresh the post copy after editing the "Stakeholder Type " tab.
+function POSTS_refresh() {
+  var list = postsReadFromSheet_();
+  if (!list || !list.length) { Logger.log('Could not read the posts - Sheets is not answering, or the tab is empty. Try again in a minute.'); return 0; }
+  postsWrite_(list);
+  Logger.log('Post copy refreshed: ' + list.length + ' posts.' + String.fromCharCode(10) + list.join(', '));
+  return list.length;
+}
+
 // ── Departments, read the same way ───────────────────────────────────────
 // The "Departments" tab, column A under its header, with a copy in Script
-// Properties. (UP's "Stakeholder Type " tab holds posts, and nothing reads it.)
+// Properties. (UP's "Stakeholder Type " tab holds the posts, see above.)
 var DEPTS_KEY = 'DEPTS_MIRROR';
 function deptsRead_() {
   var cache = CacheService.getScriptCache();
@@ -122,19 +176,11 @@ function getDropdownData(email) {
     return { error: 'ACCESS_REVOKED' };
   }
 
-  var stakeholders = [
-    'ACS', 'DGSE', 'UIC', 'SPD', 'ASPD', 'JD',
-    'Development Partner Cell',
-    'BSA', 'DC- Gender', 'DC-Training', 'DC- MIS',
-    'DC- Community', 'DC-IED',
-    'District Collector', 'CDO', 'DIET Principal',
-    'ABSA', 'ARP', 'Head Teacher', 'Teacher', 'Other'
-  ];
+  var stakeholders = postsRead_();
 
   // Cache, then the copy in Script Properties, and only then the Sheet. When
   // Sheets stopped answering on 17 Sep 2026 this read hung for six minutes and
-  // took the whole Plan Meeting form down with it, including the posts, which
-  // are not even stored in a sheet.
+  // took the whole Plan Meeting form down with it, posts included.
   var purposes = purposesRead_();
   var departments = deptsRead_();
 
@@ -198,7 +244,14 @@ function getDropdownData(email) {
     if (metBefore.length > 600) metBefore.length = 600;
   } catch (mbe) { metBefore = []; }
 
+  // Shows the Staff Manage menu item to the people allowed it, called Admin with
+  // a Lists tab for those who may change the lists too. The server checks again
+  // on every action.
+  var canManageStaff = false, canManageLists = false;
+  try { canManageStaff = isStaffAdmin_(email); } catch (sae) {}
+  try { canManageLists = listsAllowed_(email); } catch (lae) {}
   return { stakeholders: stakeholders, purposes: purposes, departments: departments,
-           blocksByDistrict: blocksByDistrict, metBefore: metBefore };
+           blocksByDistrict: blocksByDistrict, metBefore: metBefore, canManageStaff: canManageStaff,
+           canManageLists: canManageLists };
 }
 
