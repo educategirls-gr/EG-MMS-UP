@@ -295,6 +295,7 @@
     .topbar-logo { display: none; }
     .topbar-words { position: relative; min-width: 0; text-shadow: 0 1px 8px rgba(3,12,30,.6); }
     .topbar-title { font: 600 33px/1.15 var(--head); } .topbar-sub { font-size: 16px; color: #DCE6F5; }
+    .topbar-title, .topbar-sub { width: fit-content; }   /* as wide as its words: scene.js watches that */
     .topbar-right { position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 42px; margin-top: -5px; }
     .top-date { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14.5px; font-weight: 600; } .top-date .ic { width: 17px; height: 17px; }
     .topbar .top-date { padding: 7px 14px; border-radius: 11px; background: rgba(5,18,42,.66); box-shadow: inset 0 0 0 1px rgba(255,217,146,.55); color: #FFE2A0; }
@@ -547,7 +548,7 @@
     <a class="nav-item" id="nav-perf" href="teamperformance.html"><span class="ic i-people"></span><span>Team Performance</span></a>
     <a class="nav-item" id="nav-rel" href="stakeholders.html"><span class="ic i-card"></span><span>Stakeholders</span></a>
   </div>
-  <div class="sidebar-footer">EG GR Meeting Management System, <span class="state-name"></span><br>Powered by Google Workspace<br>Version 1.53 &middot; 28 Dec 2026</div>
+  <div class="sidebar-footer">EG GR Meeting Management System, <span class="state-name"></span><br>Powered by Google Workspace<br>Version 1.54 &middot; 28 Dec 2026</div>
 </div></div>
 
 <!-- ═══════════════════════ MAIN ══════════════════════════ -->
@@ -783,7 +784,7 @@
 
     </div>
 
-    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.53 &middot; 28 Dec 2026</div>
+    <div class="mob-version">EG GR Meeting Management System, <span class="state-name"></span><br>Version 1.54 &middot; 28 Dec 2026</div>
 
   </div><!-- /content-area -->
 </div><!-- /main-content -->
@@ -2545,8 +2546,8 @@
   // Where a phone has no WebGL, is slow, saves data or asks for less motion, the
   // picture stands still. Nothing else on the page depends on any of this.
   //
-  //   <div class="scene" id="scene" data-pic="top"></div>   top in a header (it takes
-  //   the upright one on a phone by itself), ghat for the upright one everywhere
+  //   <div class="scene" id="scene" data-pic="top"></div>   top in a header, ghat beside
+  //   the sign-in form. scenePic() then picks the picture that suits the room there is
   //   <div class="deep-box" id="scene-year"></div>          where the lamps go
   //   <button id="pahar" onclick="setPahar()">              morning or evening
   var _pahar = '', _flow = null, _picsLoaded = {};
@@ -2646,37 +2647,53 @@
   }
 
   function sceneIsWide() { return window.innerWidth > 900; }
+  // The wide picture for a header on a laptop, and for any very low box (a phone on its
+  // side); the upright one for the rest.
+  function scenePic() {
+    var box = document.getElementById('scene'), w = box.clientWidth;
+    return (w > 540 && w > 4.5 * box.clientHeight) || (sceneIsWide() && box.getAttribute('data-pic') === 'top') ? 'top' : 'ghat';
+  }
   // The new year, where the water is open. A narrow window shows only a part of the
   // picture: there the year draws in, and stays away when there is no room for it.
   var _yearNow = '';
   function paintYear() {
     var box = document.getElementById('scene-year'), year = newYearOnRiver(), html = '', w = box.clientWidth;
-    var top = document.getElementById('scene').getAttribute('data-pic') === 'top', wide = sceneIsWide();
-    if (year && top && !wide) {
+    var top = scenePic() === 'top', wide = sceneIsWide();
+    if (year && !top && document.getElementById('scene').getAttribute('data-pic') === 'top') {   // the header on a phone
       html = '<svg class="deep" style="left:0;bottom:0;width:200px;height:134px" viewBox="0 0 180 120">' + yearLamps(year, 56, 40, 98, 30, .37) + '</svg>';
     } else if (year && w) {
       // the picture's own size, and the open water in it: from x to x2, y the farthest row, d how deep; k the size of a lamp
       var P = top ? { w: 1600, h: 200, x: 846, x2: 1060, y: 108, d: 56, k: .74 } : { w: 680, h: 800, x: 16, x2: 198, y: wide ? 580 : 595, d: 59, k: .68 };
       var one = Math.max(w / P.w, box.clientHeight / P.h), from = (P.w - w / one) / (top ? 1 : 2);   // the first part of it that is seen
-      var sub = document.getElementById('topbar-sub'), line = document.createRange();
-      if (sub) {   // in a low header the line under the title reaches down to the water: then the year begins after it
-        line.selectNodeContents(sub);
-        var t = line.getBoundingClientRect(), b = box.getBoundingClientRect();
-        if (t.bottom - b.top > P.y * one) from += (t.right - b.left) / one;
+      var b = box.getBoundingClientRect(), first = from, line = document.createRange(), words = document.querySelector('.welcome-words');
+      if (top) [].forEach.call(document.querySelectorAll('.topbar-title, .topbar-sub, .welcome-words h1, .welcome-words p'), function(e) {
+        line.selectNodeContents(e);
+        var t = line.getBoundingClientRect();   // the year begins after every line that reaches down to the water; on the sign-in page beside the words
+        if (words || t.bottom - b.top > P.y * one) from = Math.max(from, first + (t.right - b.left) / one);
+      });
+      var x = Math.max(P.x, from + 14), f = (P.x2 - x) / (P.x2 - P.x), y = P.y + P.d * (1 - f) / 2;
+      if (words && !wide && !top) {
+        // Above the form the picture can be rather low (half a laptop screen, a small phone). There the
+        // year moves down, clear of the words, and is no wider than the water: the edge of the landing runs
+        // down to the left corner (_PICS), and paintScene holds this picture at .5 and .9.
+        var G = _PICS.ghat, lean = (G.s[2] - G.s[0]) / (G.s[3] - G.s[1]), high = box.clientHeight / one;
+        var pw = Math.max(w / one, high * G.a), ph = pw / G.a;
+        y = Math.max(y, P.h - high + (words.getBoundingClientRect().bottom - b.top + 18) / one);
+        var edge = (P.w - pw) / 2 + pw * lean * (1 - G.s[1] - (y - P.h + high - (high - ph) * .9) / ph);
+        f = Math.min(f, (edge - x) / (P.x2 - P.x + lean * G.a * P.d));
       }
-      var x = Math.max(P.x, from + 14), f = (P.x2 - x) / (P.x2 - P.x);
-      if (P.x2 - x > 96) {
+      var long = (P.x2 - P.x) * f;
+      if (long * one > 76) {   // smaller than that it cannot be read
         html = '<svg class="deep" style="left:0;top:0;width:100%;height:100%" viewBox="0 0 ' + P.w + ' ' + P.h + '" preserveAspectRatio="' + (top ? 'xMaxYMid' : 'xMidYMax') + ' slice">' +
-          yearLamps(year, (x + P.x2) / 2, P.y + P.d * (1 - f) / 2, P.x2 - x, P.d * f, P.k * f) + '</svg>';
+          yearLamps(year, x + long / 2, y, long, P.d * f, P.k * f) + '</svg>';
       }
     }
     if (html !== _yearNow) { _yearNow = html; box.innerHTML = html; }
   }
   function paintScene() {
-    var box = document.getElementById('scene'), wide = sceneIsWide();
-    var top = box.getAttribute('data-pic') === 'top', kind = top && wide ? 'top' : 'ghat';
+    var box = document.getElementById('scene'), kind = scenePic();
     // where the picture is held, the same for the css background and the water
-    var ax = kind === 'top' ? 1 : .5, ay = kind === 'top' ? .5 : (top ? .84 : (wide ? 1 : .9));
+    var ax = kind === 'top' ? 1 : .5, ay = kind === 'top' ? .5 : (box.getAttribute('data-pic') === 'top' ? .84 : (sceneIsWide() ? 1 : .9));
     box.style.backgroundImage = 'var(--' + kind + ')';
     box.style.backgroundPosition = ax * 100 + '% ' + ay * 100 + '%';
     paintYear();
@@ -2703,12 +2720,18 @@
   // Less motion, less data: the picture stays still.
   var _sceneStill = (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
   (function() {
-    var chosen = '', hour = new Date().getHours(), wasWide = sceneIsWide(), last = 0, slow = 0, drawn = 0;
+    var chosen = '', hour = new Date().getHours(), seen = '', last = 0, slow = 0, drawn = 0;
     try { chosen = sessionStorage.getItem('eg_pahar') || ''; } catch (e) {}
     setPahar(/^(subah|shaam)$/.test(chosen) ? chosen : (hour >= 5 && hour < 17 ? 'subah' : 'shaam'));
-    window.addEventListener('resize', function() { if (sceneIsWide() !== wasWide) { wasWide = sceneIsWide(); paintScene(); } else paintYear(); });
-    var sub = document.getElementById('topbar-sub');   // it grows when the letters arrive
-    if (sub && window.ResizeObserver) new ResizeObserver(paintYear).observe(sub);
+    // The window changes, the letters arrive, the title is another one, or the form below the
+    // picture grows: perhaps the other picture suits now, and the year finds its place again.
+    function refit() { var now = scenePic() + sceneIsWide(); if (now !== seen) { seen = now; paintScene(); } else paintYear(); }
+    seen = scenePic() + sceneIsWide();
+    window.addEventListener('resize', refit);
+    if (window.ResizeObserver) {
+      var see = new ResizeObserver(refit);
+      [].forEach.call(document.querySelectorAll('#scene, .topbar-title, .topbar-sub, .welcome-words, .welcome-words h1'), function(e) { see.observe(e); });
+    }
     var box = document.getElementById('scene');
     function tick(now) {
       if (!_flow) { setTimeout(function() { requestAnimationFrame(tick); }, 500); return; }
