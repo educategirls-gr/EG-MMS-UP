@@ -32,21 +32,46 @@ const STUB = `<script>
     M('MTG-5','HARDOI','SANDILA','Conducted','CDO','Asha Field','ICDS & Women',-2),
     M('MTG-6','HARDOI','SANDILA','Conducted','ABSA','Old Record','',-40)
   ];
-  var STATS = { success:true, totals:{ total:6, conducted:5, planned:1, cancelled:0, postponed:0 },
-    districts:[{ name:'Sitapur', total:4, conducted:3 }, { name:'Hardoi', total:2, conducted:2 }],
-    byType:[{ name:'One-on-One', count:6 }], byPurpose:[{ name:'Enrollment', count:6 }], monthTrend:[],
-    byDepartment:[{ name:'Education Department', total:3, conducted:2 }, { name:"CMO (Chief Minister's Office)", total:1, conducted:1 },
-                  { name:'ICDS & Women', total:1, conducted:1 }],
-    deptNotRecorded:1,
-    recentConducted:[{ meetingId:'MTG-3', district:'SITAPUR', employeeName:'Sita Field', post:'Program Coordinator',
-      stakeholderName:'Sunita Jain', stakeholderPost:'District Coordinator', department:"CMO (Chief Minister's Office)",
-      purpose:'Enrollment', meetingType:'One-on-One', conductDate:d(-3) }],
-    activeEmployees:1, dtfSessions:0, momReady:0 };
+  // Then four months of made-up ones, the same every time, so that the pages look
+  // as they do in use. ?few leaves them out.
+  var PEOPLE = [['Sita Field','SITAPUR'],['Summerveer Singh','HARDOI'],['Kavita Pal','BANDA'],['Imran Ali','GONDA'],['Pooja Rawat','UNNAO'],['Deepak Nishad','PRAYAGRAJ'],['Rekha Devi','BAHRAICH'],['Arun Yadav','LAKHIMPUR KHERI'],['Neha Gupta','SITAPUR'],['Farhan Khan','BUDAUN'],['Suman Lata','BALRAMPUR'],['Vikas Tiwari','MIRZAPUR']];
+  var KINDS = ['One-on-One','One-on-One','One-on-One','Group/Joint Meeting','Field Visit'], ENDS = ['Commitment','Commitment','Information','Permission','Courtesy','Awaiting','Nothing',''];
+  var WHYS = ['Enrollment','OOSG data sharing','School readiness','Retention and attendance','Program review','Introduction'], DEPTS = ['Education Department','Education Department','ICDS & Women','District Administration','Panchayati Raj'];
+  var OFFICES = [['BSA','Hari Prakash'],['ABSA','Meena Kumari'],['DM','Office of the DM'],['CDO','Rajiv Ranjan'],['CDPO','Shalini Verma'],['BDO','Om Narayan']], seed = 7;
+  function some(list) { seed = seed * 16807 % 2147483647; return list[seed % list.length]; }
+  if (!/[?&]few/.test(location.search)) for (var i = 0; i < 190; i++) {
+    var who = some(PEOPLE), at = some(OFFICES), off = 3 - Math.floor(i * 118 / 190), st = off > 0 ? 'Planned' : some(['Conducted','Conducted','Conducted','Conducted','Conducted','Conducted','Postponed','Cancelled','Planned']);
+    var m = M('MTG-' + (100 + i), who[1], some(['SADAR','MISRIKH','SANDILA','KARVI']), st, at[0], at[1], some(DEPTS), off);
+    m.employeeName = who[0]; m.meetingType = some(KINDS); m.purpose = some(WHYS); m.outcome = st === 'Conducted' ? some(ENDS) : '';
+    if (st === 'Conducted') { m.momUrl = '#mom'; m.photoUrl = '#photos'; }
+    MEETINGS.push(m);
+  }
+  // the counts the server would send with them (getDashboardStats)
+  function many(status) { return MEETINGS.filter(function(m) { return !status || m.status === status; }).length; }
+  function by(field, all) {
+    var got = {}, list = [];
+    MEETINGS.forEach(function(m) {
+      var k = m[field]; if (!k || (!all && m.status !== 'Conducted')) return;
+      if (!got[k]) list.push(got[k] = { name:k, count:0, total:0, conducted:0 });
+      got[k].count++; got[k].total++; if (m.status === 'Conducted') got[k].conducted++;
+    });
+    return list.sort(function(a, b) { return b.count - a.count; });
+  }
+  var held = MEETINGS.filter(function(m) { return m.status === 'Conducted'; }).sort(function(a, b) { return new Date(b.conductDate) - new Date(a.conductDate); });
+  var months = [];
+  held.slice().reverse().forEach(function(m) {
+    var k = m.conductDate.slice(m.conductDate.indexOf(' ') + 1), last = months[months.length - 1];
+    if (last && last.month === k) last.count++; else months.push({ month:k, count:1 });
+  });
+  var STATS = { success:true, totals:{ total:many(), conducted:many('Conducted'), planned:many('Planned'), cancelled:many('Cancelled'), postponed:many('Postponed') },
+    districts:by('district', true), byType:by('meetingType', true), byPurpose:by('purpose', true), monthTrend:months,
+    byDepartment:by('department', true), deptNotRecorded:1, recentConducted:held.slice(0, 8),
+    activeEmployees:by('employeeName').length, dtfSessions:14, momReady:held.filter(function(m) { return m.momUrl; }).length };
   var R = {
     getDashboardStats: STATS,
     getReportData: { success:true, meetings:MEETINGS },
-    getEmployeeMaster: { success:true, employees:[{ name:'Sita Field', district:'SITAPUR', designation:'Program Coordinator' },
-                                                  { name:'Summerveer Singh', district:'HARDOI', designation:'Program Coordinator' }] }
+    getEmployeeMaster: { success:true, employees:PEOPLE.map(function(p) { return { name:p[0], district:p[1], designation:'Program Coordinator' }; })
+      .concat([{ name:'Geeta Sahu', district:'SITAPUR', designation:'Field Coordinator' }]) }
   };
   window.fetch = function(url) {
     var a = (/[?&]action=([^&]+)/.exec(url) || [])[1] || '';

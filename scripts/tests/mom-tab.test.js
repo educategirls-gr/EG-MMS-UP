@@ -25,8 +25,8 @@ function press(opt) {
     location: { replace: (u) => { win.went = u; } }, close: () => { win.closes++; win.closed = true; } };
   S.win = win;
   const els = { 'c-make-mom': { checked: !!opt.tick }, 'c-date': { value: '2026-12-26' }, 'c-outcome': { value: 'Courtesy' }, 'c-fu-toggle': { checked: false },
-                'conduct-submit-btn': { disabled: false, innerHTML: '' }, 'success-mtg-id': {}, 'success-overlay': { style: {} }, 'success-modal': { style: {} },
-                'success-title': {}, 'success-plan': { style: {} }, 'success-conduct': { style: {} }, 'success-conduct-btn': { style: {} } };
+                'conduct-submit-btn': { disabled: false, innerHTML: '' }, 'success-overlay': { style: {} }, 'success-modal': { style: {} }, 'success-air': {},
+                'success-copy': {}, 'success-lamp': {}, 'success-plan': { style: {} }, 'success-conduct': { style: {} }, 'success-conduct-btn': { style: {} } };
   if (opt.photos !== undefined) els['ph-inp-1'] = { files: [{ size: 1000 }] };
   Object.defineProperty(els['success-conduct'], 'innerHTML', { set: (h) => { S.box = h; } });
   Object.defineProperty(els['success-plan'], 'innerHTML', { set: () => { S.planOverwritten = true; } });
@@ -39,25 +39,28 @@ function press(opt) {
     dayStr: () => '2026-12-27', v: () => '', getPickerTime: () => '10:00 AM', readCommitment: () => ({ ok: true, what: '', due: '' }), markFields() {},
     showModalAlert: (w, m) => S.alerts.push(m), clearModalAlert() {}, showToast: (m) => S.toasts.push(m), hiT: (s) => s,
     clearConductDraft() {}, saveConductDraft: () => { S.draftSaved++; }, invalidateFrontCache() {}, closeActionModal() {}, loadManageMeetings() {}, checkConductLanded() {},
+    // the page of the notebook and the lamps: success-box.test.js looks at those
+    copyHtml: (m, title) => title + (m.id ? ' | ' + m.id : ''), heldCopy: (m) => ({ id: m.meetingId }), planCopy: () => ({}), lampLine: () => '', lampsUp() {}, shortDay: (d) => d, _heldNow: '',
     setTimeout() {}, SESSION: { name: 'n', email: 'e' }, ACTIVE_DISTRICT: 'UNNAO', MODAL_IDX: 0, _manageMeetings: [{ meetingId: 'MTG-1' }] };
   const src = ['esc', 'momBtnLabel', 'openMomWindow', 'closeMomWindow', 'showMomIn', 'doSendConduct', 'showConductSuccess', 'submitConduct', 'showSuccessPart', 'showSuccessModal'].map(fnSrc).join('\n');
   S.planSaved = new Function('E', 'with (E) {' + src + '\nsubmitConduct(); return showSuccessModal; }')(env);
   S.btn = els['conduct-submit-btn'];
-  S.shows = () => [els['success-title'].textContent, els['success-mtg-id'].textContent, els['success-plan'].style.display === 'none' ? '' : 'plan', els['success-conduct'].style.display === 'none' ? '' : 'conduct'].filter(Boolean).join(' | ');
+  S.shows = () => [els['success-copy'].innerHTML, els['success-plan'].style.display === 'none' ? '' : 'plan', els['success-conduct'].style.display === 'none' ? '' : 'conduct'].filter(Boolean).join(' | ');
   return S;
 }
-const linkIn = (S) => /<a href="https:\/\/docs\.google\.com/.test(S.box);
+const linkIn = (S) => /<a class="[^"]+" href="https:\/\/docs\.google\.com/.test(S.box);
+const saidSaved = (S) => /^Meeting Saved! \| MTG-1 \| conduct$/.test(S.shows());
 
 let s = press({ tick: false });
 ok('MoM not ticked: no tab', s.opened.length === 0 && s.posted.data.skipMom === true);
 s.posted.yes({ success: true, momUrl: '' });
-ok('...and nothing said about a MoM', s.toasts.length === 0 && !linkIn(s) && /Conducted Successfully/.test(s.box));
+ok('...and nothing said about a MoM', s.toasts.length === 0 && !linkIn(s) && saidSaved(s), s.shows());
 
 s = press({ tick: true });
 ok('ticked: the tab is opened before anything is sent, with a line saying what is coming', s.opened.length === 1 && s.opened[0].join() === ',_blank' && /Generating the MoM/.test(s.win.html) && /My Meetings/.test(s.win.html) && s.win.closes === 0 && s.posted.data.skipMom === false);
 s.posted.yes({ success: true, momUrl: URL_OK });
 ok('saved: the document is loaded into that tab, which stays open', s.win.went === URL_OK && s.win.closes === 0);
-ok('...and the success box is as it always was', !linkIn(s) && /Conducted Successfully/.test(s.box) && s.toasts.length === 0);
+ok('...and the success box is as it always was', !linkIn(s) && saidSaved(s) && s.toasts.length === 0, s.shows());
 
 s = press({ tick: true, blocked: true });
 s.posted.yes({ success: true, momUrl: URL_OK });
@@ -70,7 +73,7 @@ ok('the officer closed the tab meanwhile: the button too', s.win.went === '' && 
 
 s = press({ tick: true });
 s.posted.yes({ success: true, momUrl: '' });
-ok('saved but no document came out: the tab closes and the officer is told why', s.win.closes === 1 && !linkIn(s) && /could not be made/.test(s.toasts[0]) && /Conducted Successfully/.test(s.box), s.toasts);
+ok('saved but no document came out: the tab closes and the officer is told why', s.win.closes === 1 && !linkIn(s) && /could not be made/.test(s.toasts[0]) && saidSaved(s), s.toasts);
 s = press({ tick: true });
 s.posted.yes({ success: true, momUrl: '', photoError: 'quota' });
 ok('...unless there is a photo problem to tell, which comes first', s.toasts.length === 1 && /Photo upload failed/.test(s.toasts[0]));
@@ -96,12 +99,12 @@ ok('...and the document is loaded into it', s.win.went === URL_OK);
 s = press({ tick: true, photos: null });
 ok('photos that cannot be read: nothing sent, the tab closes, Save works again', s.posted === null && s.win.closes === 1 && s.btn.disabled === false && /could not be read/.test(s.alerts[0]));
 
-// ── the green box: a plan and a held meeting each have their own part ──
+// ── the box after saving: a plan and a held meeting each have their own part ──
 s = press({ tick: true, blocked: true });
 s.posted.yes({ success: true, momUrl: URL_OK });
-ok('a held meeting: its own heading and part', s.shows() === 'Meeting Saved! | conduct', s.shows());
+ok('a held meeting: its own heading and part', saidSaved(s), s.shows());
 s.planSaved('MTG-9');
-ok('a plan saved after it: the plan\'s heading, number and part, nothing left of the held one', s.shows() === 'Meeting Plan Saved! | Meeting ID: MTG-9 | plan' && !s.planOverwritten, s.shows());
+ok('a plan saved after it: the plan\'s heading, number and part, nothing left of the held one', s.shows() === 'Meeting Plan Saved! | MTG-9 | plan' && !s.planOverwritten, s.shows());
 const box = page.slice(page.indexOf('<div id="success-modal"'), page.indexOf('</div>\n    </div>\n', page.indexOf('<div id="success-modal"')));
 ok('the plan\'s part still holds its buttons, "record it now" too', box.indexOf('id="success-plan"') < box.indexOf('id="success-conduct-btn"') && box.indexOf('id="success-conduct"') < box.indexOf('id="success-plan"') && /goToManageFromSuccess/.test(box));
 

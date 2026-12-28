@@ -7,7 +7,7 @@
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
   function v(id)  { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
-  function esc(s) { return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;') : ''; }
+  function esc(s) { return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;') : ''; }
 
   // Parse "15 Apr 2026" → timestamp  (also handles legacy DD-MM-YYYY)
   var _MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
@@ -46,7 +46,7 @@
   function loading(on) {
     var b = document.getElementById('btn-submit');
     b.disabled = on;
-    b.innerHTML = on ? '<span class="spinner"></span>Saving...' : (EDIT_MID ? 'Save Changes' : 'Save Meeting Plan');
+    b.textContent = on ? 'Saving...' : (EDIT_MID ? 'Save Changes' : 'Save Meeting Plan');
     _savingTimers.forEach(clearTimeout);
     _savingTimers = [];
     var note = document.getElementById('save-slow-note');
@@ -88,6 +88,8 @@
     var pd = document.getElementById('plan-district'); if (pd) pd.value = '';
     var ab = document.getElementById('adhikariBlock'); if (ab) ab.value = '';
     _pendingBlock = '';
+    markFields([]);
     paintAllCharNotes();
+    paintPlanCopy();
   }
 

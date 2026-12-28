@@ -1,5 +1,6 @@
 // Builds the big website pages from their sources in web/ (27 Dec 2026).
 //
+//   web/index/      ->  docs/index.html       the sign-in page
 //   web/dashboard/  ->  docs/dashboard.html   the officer app
 //   web/report/     ->  docs/report.html      the analytics portal (and from it,
 //                                             by build-pages.js, the other three
@@ -9,6 +10,10 @@
 //   page.html      the page itself (head, HTML), with include lines
 //   style.css      the styles
 //   js/NN_*.js     the scripts, one file per part of the page
+// and web/shared/ what all three use (included as ../shared/NAME):
+//   look.css       colours, icons, buttons, boxes to type in, the menu, tags
+//   look.js        a tag, the lamp that burns while something loads, the empty box
+//   scene.js       the ghat in the header; its pictures are in docs/look/
 // An include line is a line holding only   <!-- @include path -->   and is
 // replaced by that file, as it is. The page that goes live is still ONE file,
 // with its styles and scripts inline, exactly as before: the browser sees no
@@ -19,8 +24,9 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const PAGES = {
+  index:     { dir: path.join(ROOT, 'web', 'index'),     out: path.join(ROOT, 'docs', 'index.html'),     scripts: 2, styles: 1 },
   dashboard: { dir: path.join(ROOT, 'web', 'dashboard'), out: path.join(ROOT, 'docs', 'dashboard.html'), scripts: 2, styles: 1 },
-  report:    { dir: path.join(ROOT, 'web', 'report'),    out: path.join(ROOT, 'docs', 'report.html'),    scripts: 4, styles: 1 }
+  report:    { dir: path.join(ROOT, 'web', 'report'),    out: path.join(ROOT, 'docs', 'report.html'),    scripts: 3, styles: 1 }
 };
 const INCLUDE = /^[ \t]*<!-- @include ([\w\/.-]+) -->[ \t]*$/;
 

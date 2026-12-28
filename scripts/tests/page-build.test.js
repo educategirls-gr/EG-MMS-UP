@@ -1,5 +1,6 @@
-// docs/dashboard.html is built from web/dashboard/, and docs/report.html from
-// web/report/ (27 Dec 2026). This fails when a built page and its source do not
+// docs/index.html is built from web/index/, docs/dashboard.html from
+// web/dashboard/ and docs/report.html from web/report/, with what they share in
+// web/shared/ (28 Dec 2026). This fails when a built page and its source do not
 // match: the page in docs/ was edited by hand (the edit would be lost at the
 // next build), or web/ was edited and `node build-pages.js` was not run (the
 // edit would never go live). It also checks the three portal pages made from
@@ -20,8 +21,8 @@ function firstDiff(x, y) {
   return -1;
 }
 
-// How many parts each page is cut into: style.css plus the js files.
-const PARTS = { dashboard: 15, report: 10 };
+// How many parts each page is put together from: the styles and scripts of its own, and those out of web/shared.
+const PARTS = { index: 4, dashboard: 19, report: 14 };
 
 Object.keys(PAGES).forEach(function(name) {
   const p = PAGES[name], web = 'web/' + name, doc = 'docs/' + name + '.html';
@@ -30,7 +31,7 @@ Object.keys(PAGES).forEach(function(name) {
   const html = norm(built.html), live = norm(fs.readFileSync(p.out, 'utf8'));
   ok(doc + ' is exactly what ' + web + ' builds (edit ' + web + ', then node build-pages.js)',
      html === live, 'first difference at line ' + firstDiff(html, live));
-  ok(name + ': page.html includes the styles and all ' + (PARTS[name] - 1) + ' script parts',
+  ok(name + ': page.html includes all its ' + PARTS[name] + ' parts, styles and scripts',
      built.files.length === PARTS[name], built.files.join(', '));
   built.files.filter(f => f.endsWith('.js')).forEach(function(f) {
     let err = '';

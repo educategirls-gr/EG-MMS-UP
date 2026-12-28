@@ -37,8 +37,8 @@
     if (!_usingSnap) { el.style.display = 'none'; return; }
     var t = '';
     if (_snapAt) { try { t = new Date(_snapAt).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); } catch(e) {} }
-    el.innerHTML = '&#9888; Server busy, older copy' + (t ? (' &middot; ' + t) : '') +
-      ' <a href="#" onclick="refreshLive();return false;" style="color:#fff;text-decoration:underline;">try again</a>';
+    el.innerHTML = '<span class="ic i-warn"></span><span>Server busy, older copy' + (t ? (' &middot; ' + t) : '') +
+      ' <a href="#" onclick="refreshLive();return false;">try again</a></span>';
     el.style.display = 'inline-flex';
   }
   function refreshLive() { refreshData(); }
@@ -77,9 +77,9 @@
     var ds = districts || ((VIEW_SESSION.districts && VIEW_SESSION.districts.length) ? VIEW_SESSION.districts : [VIEW_SESSION.district]);
     if (VIEW_SESSION.role === 'Zone') ds = [VIEW_SESSION.zone];
     ds = ds.filter(Boolean).join(', ');
-    el.textContent = '📍 ' + (SCOPE_BLOCKS.length ? SCOPE_BLOCKS.join(', ') + ' (' + ds + ')' : ds);
+    el.innerHTML = '<span class="ic i-pin"></span><span>' + esc(SCOPE_BLOCKS.length ? SCOPE_BLOCKS.join(', ') + ' (' + ds + ')' : ds) + '</span>';
     el.title = SCOPE_BLOCKS.length ? 'Showing your own blocks only' : (VIEW_SESSION.role === 'Zone' ? 'Showing your zone only' : 'Showing your districts only');
-    el.style.display = 'inline-block';
+    el.style.display = 'inline-flex';
   }
   function withTok(url) {
     var t = SCOPED ? VIEW_SESSION.token : TOKEN;
@@ -92,7 +92,6 @@
     new Date().toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
 
   var _data = null;
-  var _districtData = null;  // cached full district report
 
   // ── API ───────────────────────────────────────────────────────
   function loadData(onDone) {
@@ -104,11 +103,7 @@
   function refreshData() {
     _data = null; _allMeetings = null; _allEmployees = null;
     _usingSnap = false; updateSnapNote();      // asked again, so the note comes back only if it falls back again
-    if (PORTAL_VIEW === 'overview') {
-      document.getElementById('ov-loading').style.display = 'block';
-      document.getElementById('ov-content').style.display = 'none';
-    }
-    showView(PORTAL_VIEW);
+    showView(PORTAL_VIEW);   // each page shows its own waiting lamp
   }
 
   // ── Full district list (all operating districts, incl. 0-meeting) ──
@@ -127,8 +122,7 @@
       function(){ if (!_allEmployees) _allEmployees = []; if (cb) cb(); });
   }
   function noMeetingMsg(month) {
-    return '<div style="text-align:center;color:#9CA3AF;font-size:13px;padding:22px 0;">' +
-           'No meeting was conducted ' + (month ? ('in ' + esc(month)) : 'in this period') + '.</div>';
+    return noneMsg('No meeting was conducted ' + (month ? 'in ' + month : 'in this period') + '.');
   }
 
   // ── Navigation ────────────────────────────────────────────────

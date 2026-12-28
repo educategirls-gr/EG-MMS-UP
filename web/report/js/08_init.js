@@ -11,7 +11,7 @@
   function paintHomeLinks() {
     var signedIn = false;
     try { signedIn = !!(localStorage.getItem('eg_grm_session') || sessionStorage.getItem('eg_grm_session')); } catch (e) {}
-    var a = document.getElementById('nav-home-txt'), b = document.getElementById('mob-nav-home');
+    var a = document.getElementById('nav-home-txt'), b = document.getElementById('mob-nav-home-txt');
     if (a) a.textContent = signedIn ? 'Back to Dashboard' : 'Sign in';
     if (b) b.textContent = signedIn ? 'Home' : 'Sign in';
   }

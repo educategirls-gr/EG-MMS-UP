@@ -4,44 +4,40 @@
   // doing the work could see none of it. No comparison with anyone else, on
   // purpose: this is their own mirror, not a league table.
   var _OUTCOME_DONE = { Commitment:1, Information:1, Permission:1 };
+  function heldThisMonth(all) {
+    var now = new Date(), mk = _MON_NAMES[now.getMonth()] + ' ' + now.getFullYear();
+    return (all || []).filter(function(m){
+      var p = String(m.conductDate || m.date || '').trim().split(' ');
+      return m.status === 'Conducted' && p.length === 3 && (p[1] + ' ' + p[2]) === mk;
+    });
+  }
   function renderMyMonth(all) {
     var card = document.getElementById('my-month-card');
     var box  = document.getElementById('my-month');
     if (!card || !box) return;
-    var now = new Date();
-    var mk = _MON_NAMES[now.getMonth()] + ' ' + now.getFullYear();
-    function inThisMonth(d) {
-      var p = String(d || '').trim().split(' ');
-      return p.length === 3 && (p[1] + ' ' + p[2]) === mk;
-    }
-    var conducted = (all || []).filter(function(m){
-      return m.status === 'Conducted' && inThisMonth(m.conductDate || m.date);
-    });
+    var conducted = heldThisMonth(all), t0 = todayTs();
     var answered = conducted.filter(function(m){ return String(m.outcome || '').trim(); });
     var produced = answered.filter(function(m){ return _OUTCOME_DONE[String(m.outcome).trim()]; });
-    var overdue  = _manageMeetings.filter(function(m){
-      var ts = toTs(m.date); var t0 = new Date(); t0.setHours(0,0,0,0);
-      return ts && ts < t0.getTime();
-    }).length;
+    var overdue  = _manageMeetings.filter(function(m){ var ts = toTs(m.date); return ts && ts < t0; }).length;
 
     if (!conducted.length && !overdue) { card.style.display = 'none'; return; }
 
-    function tile(n, l, c) {
-      return '<div style="flex:1;min-width:120px;border-left:4px solid ' + c + ';background:#F9FAFB;border-radius:8px;padding:10px 14px;">' +
-             '<div style="font-size:22px;font-weight:800;color:' + c + ';">' + n + '</div>' +
-             '<div style="font-size:11.5px;color:#6B7280;">' + l + '</div></div>';
-    }
-    var html = '<div style="display:flex;flex-wrap:wrap;gap:10px;">' +
-      tile(conducted.length, 'Meetings this month', '#1F4E79') +
-      tile(produced.length,  'Produced something',  '#166534') +
-      (overdue ? tile(overdue, 'Past their date', '#991B1B') : '') +
+    function tile(n, l, how, more) { return '<div class="mstat ' + how + '"><b>' + n + '</b><span>' + l + '</span>' + (more || '') + '</div>'; }
+    // The ring: how many of the month's meetings produced something.
+    var round = 2 * Math.PI * 22, ring = !conducted.length ? '' :
+      '<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle class="t" cx="27" cy="27" r="22"/>' +
+      (produced.length ? '<circle class="v" cx="27" cy="27" r="22" stroke-dasharray="' + (round * produced.length / conducted.length).toFixed(1) + ' ' + round.toFixed(1) + '"/>' : '') + '</svg>';
+    var html = '<div class="mstats">' +
+      tile(conducted.length, 'Meetings this month', '') +
+      tile(produced.length,  'Produced something',  'm', ring) +
+      (overdue ? tile(overdue, 'Past their date', 'r') : '') +
       '</div>';
     if (answered.length && produced.length < answered.length) {
-      html += '<div style="font-size:12px;color:#6B7280;margin-top:10px;">' +
+      html += '<div class="hint">' +
         produced.length + ' of ' + answered.length + ' meetings you recorded an outcome for produced something concrete. A courtesy visit is a normal part of the work.</div>';
     }
     if (overdue) {
-      html += '<div style="font-size:12px;color:#991B1B;margin-top:8px;font-weight:600;">' +
+      html += '<div class="hint late">' +
         (overdue > 1 ? overdue + ' meetings are past their date' : 'One meeting is past its date') + ' below. Marking what happened keeps your record straight.</div>';
     }
     box.innerHTML = html;
@@ -53,6 +49,7 @@
     gasFetch('getAllMyMeetings', { email: SESSION.email }, function(list) {
       _mymCache = { data: list, ts: Date.now() };
       renderMyMonth(list);
+      paintHello();
     }, function(){ /* the card simply stays hidden */ });
   }
 
@@ -202,7 +199,7 @@
     var btn = document.getElementById('conduct-submit-btn');
     clearModalAlert('conduct');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>' + (allFiles.length ? 'Preparing photos...' : 'Generating MoM...');
+    btn.textContent = allFiles.length ? 'Preparing photos...' : 'Generating MoM...';
     var momWin = openMomWindow();
     if (allFiles.length === 0) { doSendConduct(m, date, btn, kp, [], followUp, outcome, momWin); return; }
     var photos = [], shrunk = 0;
@@ -214,7 +211,7 @@
         // the meeting silently without its photos.
         if (!photos.length) {
           closeMomWindow(momWin);
-          btn.disabled = false; btn.innerHTML = momBtnLabel();
+          btn.disabled = false; btn.textContent = momBtnLabel();
           showModalAlert('conduct', 'The photos could not be read. Please pick them again.');
           return;
         }
@@ -265,11 +262,11 @@
   // that was switched off.
   function momBtnLabel() {
     return ((document.getElementById('c-make-mom') || {}).checked)
-      ? '💾 Save &amp; Generate MoM' : '💾 Save Meeting';
+      ? 'Save & Generate MoM' : 'Save Meeting';
   }
   function onMomToggle() {
     var b = document.getElementById('conduct-submit-btn');
-    if (b && !b.disabled) b.innerHTML = momBtnLabel();
+    if (b && !b.disabled) b.textContent = momBtnLabel();
   }
   // The MoM opens in a tab of its own (27 Dec 2026, from Rajasthan). The tab is
   // opened on the tap itself, while it still counts as the officer's own action,
@@ -282,7 +279,7 @@
       if (!w) return null;
       w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoM</title></head>' +
         '<body style="margin:0;font-family:Arial,sans-serif;color:#374151;"><div style="max-width:460px;margin:0 auto;padding:40px 24px;line-height:1.6;">' +
-        '<p style="font-size:18px;font-weight:700;color:#7B1010;margin:0 0 10px;">' + esc(hiT('Generating the MoM document...')) + '</p>' +
+        '<p style="font-size:18px;font-weight:700;color:#A9141D;margin:0 0 10px;">' + esc(hiT('Generating the MoM document...')) + '</p>' +
         '<p style="font-size:14px;margin:0;">' + esc(hiT('It opens here by itself when it is ready. If it does not, go back to the app: the MoM is also in My Meetings.')) + '</p>' +
         '</div></body></html>');
       w.document.close();
@@ -301,7 +298,7 @@
 
   function doSendConduct(m, date, btn, kp, photos, followUp, outcome, momWin) {
     var wantMom = (document.getElementById('c-make-mom') || {}).checked;
-    btn.innerHTML = '<span class="spinner"></span>' + (wantMom ? 'Generating MoM...' : 'Saving...');
+    btn.textContent = wantMom ? 'Generating MoM...' : 'Saving...';
     var time = getPickerTime('ct-h', 'ct-m', 'ct-ap');
     gasPost('conductMeeting', {
       meetingId: m.meetingId, district: m.district || ACTIVE_DISTRICT,
@@ -319,22 +316,22 @@
       skipMom: !(document.getElementById('c-make-mom') || {}).checked,
       followUp: followUp || null
     }, function(res) {
-      btn.disabled = false; btn.innerHTML = momBtnLabel();
+      btn.disabled = false; btn.textContent = momBtnLabel();
       var momShown = false;
       if (res.success) momShown = showMomIn(momWin, res.momUrl); else closeMomWindow(momWin);
       if (res.success) {
         clearConductDraft(m.meetingId);
         invalidateFrontCache();
         closeActionModal();
-        if (res.photoError) showToast('⚠️ Photo upload failed: ' + res.photoError, 6000);
+        if (res.photoError) showToast('Photo upload failed: ' + res.photoError, 6000);
         else if (wantMom && !res.momUrl) showToast('The meeting is saved, but its MoM document could not be made.', 8000);
-        showConductSuccess(momShown ? '' : res.momUrl, res.photoFolderUrl, res.followUpId, followUp);
+        showConductSuccess(momShown ? '' : res.momUrl, res.followUpId, followUp, heldCopy(m, date, time));
         loadManageMeetings(true);
       } else if (res.message === 'POOR_NOTE') {
         showModalAlert('conduct', 'This does not read like a record of a real meeting, ' + (res.reason || 'it says very little') + '. Nothing has been saved, so please write what actually happened and save again.');
       } else if (res.message === 'IN_PROGRESS') {
         // An earlier tap is still being saved on the server: wait for that one.
-        btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking...';
+        btn.disabled = true; btn.textContent = 'Checking...';
         showModalAlert('conduct', 'This meeting is still being saved. Checking in a moment...');
         setTimeout(function() { checkConductLanded(m, btn, 2); }, 8000);
       } else if (res.message === 'ALREADY_CONDUCTED') {
@@ -355,7 +352,7 @@
       closeMomWindow(momWin);
       invalidateFrontCache();
       saveConductDraft();
-      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking...';
+      btn.disabled = true; btn.textContent = 'Checking...';
       showModalAlert('conduct', 'No reply from the server yet. Checking whether the meeting was saved...');
       setTimeout(function() { checkConductLanded(m, btn, 2); }, 8000);
     });
@@ -368,13 +365,13 @@
   function checkConductLanded(m, btn, triesLeft) {
     function notYet() {
       if (triesLeft > 0) { setTimeout(function() { checkConductLanded(m, btn, triesLeft - 1); }, 10000); return; }
-      btn.disabled = false; btn.innerHTML = momBtnLabel();
+      btn.disabled = false; btn.textContent = momBtnLabel();
       showModalAlert('conduct', 'Could not save. What you typed is safe, so try again when you have signal. If you close the app it will still be here.');
     }
     gasFetch('getMyMeetings', { email: SESSION.email }, function(list) {
       var row = (list || []).filter(function(x) { return x.meetingId === m.meetingId; })[0];
       if (!row || row.status !== 'Conducted') { notYet(); return; }
-      btn.disabled = false; btn.innerHTML = momBtnLabel();
+      btn.disabled = false; btn.textContent = momBtnLabel();
       clearConductDraft(m.meetingId);
       if (MODAL_IDX >= 0 && _manageMeetings[MODAL_IDX] === m) closeActionModal();
       _manageCache = { data: list, ts: Date.now() };
@@ -383,29 +380,22 @@
       showToast('The meeting was saved; the reply was only slow. Its MoM is in My Meetings.', 8000);
     }, notYet);
   }
+  // The success box for a meeting that was held: its page of the notebook, ticked,
+  // the lamp it lit, and the follow-up if one was asked for.
   // momUrl: only when the MoM could not be opened in its own tab.
-  function showConductSuccess(momUrl, photoUrl, followUpId, followUp) {
-    var body = document.getElementById('success-conduct');
-    var fuHtml = '', momHtml = /^https:\/\//.test(momUrl || '')
-      ? '<div style="margin-top:14px;"><a href="' + esc(momUrl).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener" class="rep-link rep-link-mom" style="font-size:13px;padding:8px 18px;">📄 Open the MoM</a></div>'
-      : '';
-    if (followUpId && followUp) {
-      fuHtml = '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin:14px 0;text-align:left;">' +
-        '<div style="font-size:12px;font-weight:700;color:#1D4ED8;margin-bottom:4px;">📅 Follow-up Meeting Scheduled</div>' +
-        '<div style="font-size:12px;color:#374151;">ID: <strong>' + esc(followUpId) + '</strong></div>' +
-        '<div style="font-size:12px;color:#374151;">Date: <strong>' + esc(followUp.date) + (followUp.time ? '&nbsp;&nbsp;' + esc(followUp.time) : '') + '</strong></div>' +
-        '</div>';
-    }
-    body.innerHTML =
-      '<div style="font-size:44px;margin-bottom:10px;">✅</div>' +
-      '<p style="font-size:15px;font-weight:700;color:#166534;margin-bottom:4px;">Meeting Conducted Successfully!</p>' +
-      '<p style="font-size:12px;color:#6B7280;margin-bottom:4px;">MoM and photos are available in My Meetings.</p>' +
-      fuHtml + momHtml +
-      '<div style="margin-top:18px;"><button class="btn-submit" onclick="closeSuccessModal()" style="padding:10px 32px;background:#166534;font-size:13px;">✕ &nbsp;Close</button></div>';
-    showSuccessPart('conduct', 'Meeting Saved!');
-    document.getElementById('success-mtg-id').textContent = '';
-    document.getElementById('success-overlay').style.display = '';
-    document.getElementById('success-modal').style.display   = '';
+  function showConductSuccess(momUrl, followUpId, followUp, m) {
+    document.getElementById('success-conduct').innerHTML = (followUpId && followUp
+      ? '<div class="ok-fu"><b><span class="ic i-cal"></span><span>Follow-up Meeting Scheduled</span></b>' +
+          '<div>Meeting ID: ' + esc(followUpId) + '</div>' +
+          '<div>Date: ' + esc(shortDay(followUp.date)) + (followUp.time ? ', ' + esc(followUp.time) : '') + '</div></div>'
+      : '') +
+      '<div class="ok-btns">' +
+        (/^https:\/\//.test(momUrl || '') ? '<a class="key gold i-doc wide" href="' + esc(momUrl) + '" target="_blank" rel="noopener">Open the MoM</a>' : '') +
+        '<button type="button" class="key solid i-list wide" onclick="goToMyMeetingsFromSuccess()">See it in My Meetings</button>' +
+        '<button type="button" class="key night wide" onclick="closeSuccessModal()">Close</button></div>';
+    showSuccessPart('conduct', 'Meeting Saved!', 'MoM and photos are available in My Meetings.', m);
+    _heldNow = m.id;
+    lampsUp();
   }
 
   // ── Postpone ─────────────────────────────────────────────────

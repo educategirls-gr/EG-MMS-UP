@@ -8,7 +8,7 @@
   // One person can cover several blocks, also in two districts (UP keeps a row
   // for each): the form holds them in _st.places as {d: district, b: block}.
   var _st = { data: null, mode: 'add', cur: null, reqId: '', busy: false, lists: false, tab: 'staff', places: [], main: '' };
-  var ST_ROLE_COLOR = { State: '#10B981', Zone: '#7C3AED', District: '#3B82F6', Field: '#F59E0B' };
+  var ST_ROLES = { State: 'ok', Zone: 'fu', District: 'pl', Field: 'po' };   // the roles there are, and the colour of each one's tag
   // lists: getDropdownData said canManageLists. The menu item is
   // then called Admin and the page gets a Lists tab; for everyone else it is
   // Staff Manage exactly as before.
@@ -17,7 +17,7 @@
     var n = document.getElementById('nav-staff'); if (n) n.style.display = (on || lists) ? '' : 'none';
     var lab = document.getElementById('nav-staff-label'), ic = document.getElementById('nav-staff-icon');
     if (lab) lab.textContent = lists ? 'Admin' : 'Staff Manage';
-    if (ic)  ic.textContent  = lists ? '🛠️' : '👤';
+    if (ic)  ic.className    = 'ic ' + (lists ? 'i-admin' : 'i-people');
     TOPBAR.staff = lists ? { title: 'Admin', sub: 'Staff, and the lists in the plan form' }
                          : { title: 'Staff Manage', sub: 'Add, transfer or remove staff' };
     var t = document.getElementById('adm-tabs'); if (t) t.style.display = lists ? '' : 'none';
@@ -33,7 +33,6 @@
   }
   function admOpen() { if (_st.tab === 'lists') lsLoad(); else loadStaff(); }
   function admSwitch(t) { admTab(t); admOpen(); }
-  function stA(s) { return esc(s).replace(/"/g, '&quot;'); }
   function stSplit(v) {
     var out = [];
     (Array.isArray(v) ? v : String(v || '').split(/[,;]/)).forEach(function(x) {
@@ -47,17 +46,17 @@
   }
   function loadStaff() {
     var box = document.getElementById('st-content');
-    if (!_st.data) box.innerHTML = '<div class="empty-state"><div class="empty-icon">&#9203;</div><p>Loading...</p></div>';
+    if (!_st.data) box.innerHTML = waitBox();
     gasFetch('staffList', {}, function(res) {
       if (!res || !res.success) {
         if (res && res.message === 'FORBIDDEN') { stShowNav(false); showView('create'); showToast('Staff Manage is not available for your login.', 6000); return; }
-        box.innerHTML = '<div class="empty-state"><p>' + esc((res && res.message) || 'Could not load the staff list.') + '</p></div>';
+        box.innerHTML = failBox((res && res.message) || 'Could not load the staff list.');
         return;
       }
       _st.data = res;
       stFillFilters(); stRender(); stRenderLog();
     }, function(e) {
-      box.innerHTML = '<div class="empty-state"><p>' + esc(gasErrText(e)) + '</p></div>';
+      box.innerHTML = failBox(gasErrText(e));
     });
   }
   // [{d, b}] as text: "KUSHINAGAR: KHADDA; MAHRAJGANJ: BRIDGEMANGANJ, MAHRAJGANJ"
@@ -74,7 +73,7 @@
   function stFillFilters() {
     var sel = document.getElementById('st-district'), keep = sel.value;
     sel.innerHTML = '<option value="">All Districts</option><option value="-">State level</option>' +
-      stDistricts().map(function(d) { return '<option value="' + stA(d) + '">' + esc(d) + '</option>'; }).join('');
+      stDistricts().map(function(d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
     sel.value = keep;
   }
   function stRows() {
@@ -97,7 +96,7 @@
     var listAdmins = (_st.data.listAdmins || []).map(function(x) { return String(x).toLowerCase(); });
     document.getElementById('st-count').textContent = rows.length + ' of ' + _st.data.staff.length + ' people';
     if (!rows.length) {
-      document.getElementById('st-content').innerHTML = '<div class="empty-state"><p>No one matches.</p></div>';
+      document.getElementById('st-content').innerHTML = emptyBox('search', 'No one matches.');
       return;
     }
     document.getElementById('st-content').innerHTML = rows.map(function(s) {
@@ -107,21 +106,22 @@
       // Only the owner changes an owner's row or the row of someone else who manages staff.
       // The owner chooses each person's access here: none, Staff Manage, or Admin.
       var acts = mine ? ''
-        : (!iAmOwner && (isOwner || hasKey)) ? '<span class="st-lock">🔒 Protected</span>'
-        : '<button class="st-btn" onclick="stOpen(\'edit\',' + s._i + ')">✏️ Edit</button>' +
-          '<button class="st-btn st-btn-red" onclick="stOpenRemove(' + s._i + ')">🗑 Remove</button>' +
+        : (!iAmOwner && (isOwner || hasKey)) ? '<span class="st-lock"><span class="ic i-lock"></span><span>Protected</span></span>'
+        : '<button type="button" class="key sm i-edit" onclick="stOpen(\'edit\',' + s._i + ')">Edit</button>' +
+          '<button type="button" class="key sm i-bin" onclick="stOpenRemove(' + s._i + ')">Remove</button>' +
           (iAmOwner && !isOwner ? '<select class="st-level" title="Access" onchange="stSetLevel(' + s._i + ', this)" data-was="' + lvl + '">' +
             '<option value="none"' + (lvl === 'none' ? ' selected' : '') + '>No access</option>' +
-            '<option value="staff"' + (lvl === 'staff' ? ' selected' : '') + '>🔑 Staff Manage</option>' +
-            '<option value="admin"' + (lvl === 'admin' ? ' selected' : '') + '>🛠️ Admin (Staff + Lists)</option>' +
+            '<option value="staff"' + (lvl === 'staff' ? ' selected' : '') + '>Staff Manage</option>' +
+            '<option value="admin"' + (lvl === 'admin' ? ' selected' : '') + '>Admin (Staff + Lists)</option>' +
           '</select>' : '');
       return '<div class="st-row">' +
         '<div class="st-main"><div class="st-name">' + esc(s.name) + (mine ? ' <span class="st-you">You</span>' : '') +
           (isOwner ? ' <span class="st-you st-owner">Owner</span>' : '') +
-          (isAdm ? ' <span class="st-you st-adm">🛠️ Admin</span>' : hasKey ? ' <span class="st-you st-key">🔑 Staff Manage</span>' : '') + '</div>' +
+          (isAdm ? ' <span class="st-you st-adm"><span class="ic i-admin"></span><span>Admin</span></span>'
+            : hasKey ? ' <span class="st-you st-key"><span class="ic i-key"></span><span>Staff Manage</span></span>' : '') + '</div>' +
           '<div class="st-sub">' + esc(s.designation) + ' &middot; ' + esc(s.email) + '</div></div>' +
         '<div class="st-place">' + stPlaceHtml(s) + '</div>' +
-        '<span class="badge" style="background:' + (ST_ROLE_COLOR[s.role] || '#6B7280') + ';color:#fff;">' + esc(s.role) + '</span>' +
+        '<div class="st-role">' + tag(s.role, ST_ROLES[s.role]) + '</div>' +
         '<div class="st-acts">' + acts + '</div>' +
       '</div>';
     }).join('');
@@ -136,12 +136,12 @@
   }
   function stRenderLog() {
     var log = (_st.data && _st.data.log) || [], el = document.getElementById('st-log');
-    var col = { Add: '#16A34A', Edit: '#2563EB', Transfer: '#7C3AED', Remove: '#B91C1C', 'Access given': '#B45309', 'Access taken': '#4B5563' };
-    if (!log.length) { el.innerHTML = '<div class="empty-state" style="padding:20px;"><p>No changes made here yet.</p></div>'; return; }
+    var how = { Add: 'add', Edit: 'edit', Transfer: 'move', Remove: 'del', 'Access given': 'give' };
+    if (!log.length) { el.innerHTML = '<p class="ls-note">No changes made here yet.</p>'; return; }
     // [When, By, Action, Email, Name, Before, After, Note]
     el.innerHTML = log.map(function(r) {
       var change = r[5] && r[6] ? esc(r[5]) + ' &rarr; ' + esc(r[6]) : esc(r[6] || r[5] || '');
-      return '<div class="st-log-item"><span class="st-tag" style="background:' + (col[r[2]] || '#6B7280') + ';">' + esc(r[2]) + '</span>' +
+      return '<div class="st-log-item"><span class="st-tag ' + (how[r[2]] || '') + '">' + esc(r[2]) + '</span>' +
         '<b>' + esc(r[4]) + '</b> &middot; ' + change + (r[7] ? ' &middot; ' + esc(r[7]) : '') +
         '<div class="st-sub">' + esc(r[0]) + ' &middot; ' + esc(r[1]) + '</div></div>';
     }).join('');
@@ -165,28 +165,28 @@
     document.getElementById('st-m-sub').textContent   = _st.mode === 'edit' ? s.name + ' · ' + s.email : 'They can sign in as soon as this is saved.';
     document.getElementById('st-f-name').value  = s.name || '';
     var em = document.getElementById('st-f-email');
-    em.value = s.email || ''; em.readOnly = _st.mode === 'edit'; em.style.background = _st.mode === 'edit' ? '#F3F4F6' : '';
+    em.value = s.email || ''; em.readOnly = _st.mode === 'edit';
     document.getElementById('st-f-desig').value = s.designation || '';
     var seen = {};
     document.getElementById('st-desig-list').innerHTML = _st.data.staff.map(function(x) { return x.designation; })
       .filter(function(d) { if (!d || seen[d]) return false; seen[d] = 1; return true; }).sort()
-      .map(function(d) { return '<option value="' + stA(d) + '">'; }).join('');
-    document.getElementById('st-f-role').value = ST_ROLE_COLOR[s.role] ? s.role : 'Field';
+      .map(function(d) { return '<option value="' + esc(d) + '">'; }).join('');
+    document.getElementById('st-f-role').value = ST_ROLES[s.role] ? s.role : 'Field';
     var ds = document.getElementById('st-f-district'), cur = (s.district || '').toUpperCase();
     ds.innerHTML = '<option value="">- Select District -</option>' +
-      stDistricts().map(function(d) { return '<option value="' + stA(d) + '">' + esc(d) + '</option>'; }).join('');
+      stDistricts().map(function(d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
     ds.value = cur;
     _st.places = (s.places || []).map(function(p) { return { d: p.d, b: p.b }; });
     _st.main = cur;
     document.getElementById('st-f-zone').innerHTML = '<option value="">- Select Zone -</option>' +
-      (_st.data.zones || []).map(function(z) { return '<option value="' + stA(z) + '">' + esc(z) + '</option>'; }).join('');
+      (_st.data.zones || []).map(function(z) { return '<option value="' + esc(z) + '">' + esc(z) + '</option>'; }).join('');
     document.getElementById('st-f-zone').value = s.zone || '';
     document.getElementById('st-f-newblock').value = '';
     stDistrictChanged();
     var have = stSplit(s.addl);
     var extra = have.filter(function(d) { return !_st.data.districts[d]; });   // an old spelling the person already has
     document.getElementById('st-f-addl').innerHTML = stDistricts().concat(extra).map(function(d) {
-      return '<label><input type="checkbox" value="' + stA(d) + '"' + (have.indexOf(d) !== -1 ? ' checked' : '') + '> ' + esc(d) + '</label>';
+      return '<label><input type="checkbox" value="' + esc(d) + '"' + (have.indexOf(d) !== -1 ? ' checked' : '') + '> ' + esc(d) + '</label>';
     }).join('');
     stRoleChanged();
     stModal(true, 'form');
@@ -202,7 +202,7 @@
     var list = ((_st.data.districts || {})[d] || []).slice();
     _st.places.forEach(function(p) { if (p.d === d && p.b && list.indexOf(p.b) === -1) list.push(p.b); });
     box.innerHTML = list.map(function(b) {
-      return '<label><input type="checkbox" value="' + stA(b) + '"' + (stHas(d, b) ? ' checked' : '') + ' onchange="stTick(this)"> ' + esc(b) + '</label>';
+      return '<label><input type="checkbox" value="' + esc(b) + '"' + (stHas(d, b) ? ' checked' : '') + ' onchange="stTick(this)"> ' + esc(b) + '</label>';
     }).join('') || '<div class="st-sub">No blocks in the list for this district yet. Type the block below.</div>';
   }
   function stHas(d, b) { return _st.places.some(function(p) { return p.d === d && p.b === b; }); }
@@ -216,7 +216,7 @@
     document.getElementById('st-f-chosen').innerHTML = _st.places.length
       ? _st.places.map(function(p, i) {
           return '<span class="st-chip">' + esc(p.b || '-') + ' <span class="st-chip-d">' + esc(p.d) + '</span>' +
-            '<button type="button" title="Remove" onclick="stUnpick(' + i + ')">✕</button></span>';
+            '<button type="button" title="Remove" onclick="stUnpick(' + i + ')"><span class="ic i-x"></span></button></span>';
         }).join('')
       : '<span class="st-sub">No block picked yet.</span>';
     stMain();
@@ -227,7 +227,7 @@
   function stMain() {
     var ds = stByDistrict(_st.places).map(function(x) { return x.d; }), sel = document.getElementById('st-f-main');
     if (ds.indexOf(_st.main) === -1) _st.main = ds[ds.length - 1] || '';
-    sel.innerHTML = ds.map(function(d) { return '<option value="' + stA(d) + '">' + esc(d) + '</option>'; }).join('');
+    sel.innerHTML = ds.map(function(d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
     sel.value = _st.main;
     document.getElementById('st-main-row').style.display = ds.length > 1 && document.getElementById('st-f-role').value === 'Field' ? '' : 'none';
   }
@@ -354,16 +354,16 @@
   function lsIsOther(x) { return /^other$/i.test(x || ''); }
   function lsLoad() {
     var box = document.getElementById('ls-content');
-    if (!_ls.data) box.innerHTML = '<div class="empty-state"><div class="empty-icon">&#9203;</div><p>Loading...</p></div>';
+    if (!_ls.data) box.innerHTML = waitBox();
     gasFetch('adminLists', {}, function(res) {
       if (!res || !res.success) {
         if (res && res.message === 'FORBIDDEN') { stShowNav(true, false); loadStaff(); showToast('Lists are not available for your login.', 6000); return; }
-        box.innerHTML = '<div class="empty-state"><p>' + esc((res && res.message) || 'Could not load the lists.') + '</p></div>';
+        box.innerHTML = failBox((res && res.message) || 'Could not load the lists.');
         return;
       }
       _ls.data = res; lsRender(); lsRenderLog();
     }, function(e) {
-      box.innerHTML = '<div class="empty-state"><p>' + esc(gasErrText(e)) + '</p></div>';
+      box.innerHTML = failBox(gasErrText(e));
     });
   }
   function lsPick(k) { _ls.key = k; document.getElementById('ls-new').value = ''; lsRender(); }
@@ -374,7 +374,7 @@
     if (order.indexOf(_ls.key) === -1) _ls.key = order[0];
     document.getElementById('ls-pick').innerHTML = order.map(function(k) {
       var L = _ls.data.lists[k];
-      return '<button type="button" class="adm-chip' + (k === _ls.key ? ' on' : '') + '" onclick="lsPick(\'' + k + '\')">' +
+      return '<button type="button" class="key adm-chip' + (k === _ls.key ? ' on' : '') + '" onclick="lsPick(\'' + k + '\')">' +
         esc(L.label) + ' <span class="adm-n">' + (L.items || []).length + '</span></button>';
     }).join('');
     var L = lsCur(), items = L.items || [];
@@ -385,30 +385,29 @@
       items.map(function(x, i) { return '<option value="' + i + '">After ' + (i + 1) + '. ' + esc(x) + '</option>'; }).join('');
     document.getElementById('ls-count').textContent = items.length + ' items, from the ' + L.tab + ' tab of the sheet';
     var box = document.getElementById('ls-content');
-    document.getElementById('ls-new').disabled = !!L.error;
-    document.getElementById('ls-add-btn').disabled = !!L.error;
-    if (L.error) { box.innerHTML = '<div class="empty-state"><p>' + esc(L.error) + '</p></div>'; return; }
-    if (!items.length) { box.innerHTML = '<div class="empty-state"><p>This list is empty.</p></div>'; return; }
+    document.getElementById('ls-new').parentNode.style.display = L.error ? 'none' : '';   // nothing can be added to a list that did not come
+    if (L.error) { box.innerHTML = failBox(L.error); return; }
+    if (!items.length) { box.innerHTML = emptyBox('list', 'This list is empty.'); return; }
     box.innerHTML = items.map(function(x, i) {
       var keep = L.keepOther && lsIsOther(x);
       return '<div class="ls-row"><span class="ls-num">' + (i + 1) + '</span><span class="ls-text">' + esc(x) + '</span>' +
         '<div class="ls-acts">' +
-          '<button type="button" class="st-btn" title="Move up" onclick="lsMove(' + i + ',\'up\')"' + (i === 0 ? ' disabled' : '') + '>&#8593;</button>' +
-          '<button type="button" class="st-btn" title="Move down" onclick="lsMove(' + i + ',\'down\')"' + (i === items.length - 1 ? ' disabled' : '') + '>&#8595;</button>' +
-          (keep ? '<span class="st-lock" title="It opens the box where people type a post that is not in the list">🔒 Stays</span>'
-                : '<button type="button" class="st-btn st-btn-red" onclick="lsRemove(' + i + ')">🗑 Remove</button>') +
+          '<button type="button" class="key sm mv i-up" title="Move up" onclick="lsMove(' + i + ',\'up\')"' + (i === 0 ? ' disabled' : '') + '></button>' +
+          '<button type="button" class="key sm mv i-down" title="Move down" onclick="lsMove(' + i + ',\'down\')"' + (i === items.length - 1 ? ' disabled' : '') + '></button>' +
+          (keep ? '<span class="st-lock" title="It opens the box where people type a post that is not in the list"><span class="ic i-lock"></span><span>Stays</span></span>'
+                : '<button type="button" class="key sm i-bin" onclick="lsRemove(' + i + ')">Remove</button>') +
         '</div></div>';
     }).join('');
   }
   function lsRenderLog() {
     var log = (_ls.data && _ls.data.log) || [], el = document.getElementById('ls-log');
-    var col = { Add: '#16A34A', Remove: '#B91C1C', Move: '#2563EB' };
-    if (!log.length) { el.innerHTML = '<div class="empty-state" style="padding:20px;"><p>No changes made here yet.</p></div>'; return; }
+    var how = { Add: 'add', Remove: 'del', Move: 'edit' };
+    if (!log.length) { el.innerHTML = '<p class="ls-note">No changes made here yet.</p>'; return; }
     // [When, By, Action, Email, Name (the list), Before, After, Note]
     el.innerHTML = log.map(function(r) {
-      var act = String(r[2] || '').replace(/^List:\s*/, ''), tag = act.charAt(0).toUpperCase() + act.slice(1);
-      var what = tag === 'Add' ? esc(r[6]) : tag === 'Remove' ? esc(r[5]) : esc(r[5]) + ' &rarr; ' + esc(r[6]);
-      return '<div class="st-log-item"><span class="st-tag" style="background:' + (col[tag] || '#6B7280') + ';">' + esc(tag) + '</span>' +
+      var act = String(r[2] || '').replace(/^List:\s*/, ''); act = act.charAt(0).toUpperCase() + act.slice(1);
+      var what = act === 'Add' ? esc(r[6]) : act === 'Remove' ? esc(r[5]) : esc(r[5]) + ' &rarr; ' + esc(r[6]);
+      return '<div class="st-log-item"><span class="st-tag ' + (how[act] || '') + '">' + esc(act) + '</span>' +
         '<b>' + esc(r[4]) + '</b> &middot; ' + what + (r[7] ? ' &middot; ' + esc(r[7]) : '') +
         '<div class="st-sub">' + esc(r[0]) + ' &middot; ' + esc(r[1]) + '</div></div>';
     }).join('');

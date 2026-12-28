@@ -25,6 +25,7 @@ const STUB = `<script>
   var PLANNED = [
     { meetingId:'MTG-001', date:d(-3), meetingTime:'11:00 AM', adhikariName:'Ramesh Kumar', adhikariPost:'BSA', district:'UNNAO', purpose:'Enrollment', status:'Planned',
       type:'Joint Visit', duration:'1 hr', agenda:'Ask for the block-wise enrolment data', adhikariBlock:'HASANGANJ', department:'Education Department', colleagueName:'Nigar Yasin', colleaguePost:'District Operational Lead' },
+    { meetingId:'MTG-003', date:d(0),  meetingTime:'4:30 PM', adhikariName:'Pushpa Devi', adhikariPost:'Head Teacher', district:'UNNAO', purpose:'Learning', type:'Field Visit', status:'Planned' },
     { meetingId:'MTG-002', date:d(1),  meetingTime:'3:00 PM',  adhikariName:'K.K Singh',    adhikariPost:'BEO', district:'UNNAO', purpose:'Training',   status:'Postponed' }
   ];
   function L(id, off, status, post, block, officer, ob) {
@@ -34,6 +35,22 @@ const STUB = `<script>
   }
   var LIST = [ L('L-1', -2, 'Conducted', 'ABSA', 'HASANGANJ', 'Asha', 'HASANGANJ'), L('L-2', 3, 'Planned', 'BSA', '', 'Test Lead', ''),
                L('L-3', -1, 'Cancelled', 'ABSA', 'BAGARMAU', 'Ravi', 'BAGARMAU'), L('L-4', 40, 'Follow-up', 'ABSA', 'BAGARMAU', 'Ravi', 'BAGARMAU') ];
+  // My Meetings: this month and the last, held, postponed and cancelled
+  function M(id, off, status, name, post, more) {
+    var m = { meetingId:id, status:status, date:d(off), conductDate: status === 'Conducted' ? d(off) : '', meetingTime:'11:30 AM', type:'One-on-One', adhikariName:name, adhikariPost:post, district:'UNNAO', purpose:'Enrollment' };
+    for (var k in more) m[k] = more[k];
+    return m;
+  }
+  var MINE = [
+    M('MTG-101', 0, 'Conducted', 'Sunita Verma', 'BSA', { keyPoints:'Block-wise enrolment data reviewed. BSA agreed to issue a letter to all ABSAs by Friday.', momLink:'https://example.org/mom', photoLink:'https://example.org/photos', outcome:'Commitment', commitment:'Letter to all ABSAs', commitmentDue:d(4), colleagueName:'Nigar Yasin', colleaguePost:'District Operational Lead' }),
+    M('MTG-102', -1, 'Conducted', 'Mahesh Chandra', 'Head Teacher', { type:'Field Visit', purpose:'Retention', keyPoints:'School visited, 42 of 60 girls present. Attendance register checked.', photoLink:'https://example.org/photos', outcome:'Information' }),
+    M('MTG-103', -4, 'Cancelled', 'Dr. Anil Kumar Srivastava', 'DC- MIS', { reason:'Officer was on leave' }),
+    M('MTG-104', -7, 'Conducted', 'Rekha Singh', 'ABSA', { type:'Group/Joint Meeting', purpose:'Training', keyPoints:'Training dates fixed for the block.', momLink:'https://example.org/mom', outcome:'Permission' }),
+    M('MTG-105', -8, 'Postponed', 'K.K Singh', 'BEO', { reason:'Meeting shifted by the office' }),
+    M('MTG-106', -15, 'Conducted', 'Ramesh Kumar', 'BSA', { keyPoints:'Introductory meeting.', momLink:'https://example.org/mom' }),
+    M('MTG-107', -34, 'Conducted', 'Shalini Mishra', 'DC- Gender', { purpose:'Review Meeting', keyPoints:'Quarterly review.', momLink:'https://example.org/mom' }),
+    M('MTG-108', -45, 'Conducted', 'Arvind Tiwari', 'DIET Principal', { purpose:'Learning', keyPoints:'Learning camps discussed.' })
+  ];
   var R = {
     getDistrictAllMeetings: LIST, getBlockAllMeetings: { success:true, blocks:['HASANGANJ','BAGARMAU'], meetings:[LIST[0], LIST[2]] }, updateMeeting: { success:true, meetingId:'MTG-001' },
     saveMeeting: { success:true, meetingId:'MTG-NEW' },
@@ -45,7 +62,7 @@ const STUB = `<script>
                        departments:['Education Department','School','Gram Panchayat','Health Department','Other','New Department From Sheet'],
                        blocksByDistrict:{ UNNAO:['BAGARMAU','HASANGANJ'] },
                        metBefore:[{ dist:'UNNAO', post:'BSA', name:'Ramesh Kumar', date:'12 Aug 2026', ts:Date.now() - 40*86400000, purpose:'Enrollment' }] },
-    getMyMeetings: PLANNED, getAllMyMeetings: [], getStateAllMeetings: LIST,
+    getMyMeetings: PLANNED, getAllMyMeetings: MINE, getStateAllMeetings: LIST,
     // the colleague picker (State role lists everyone)
     getAllEmployees: [{ name:'Nigar Yasin', designation:'District Operational Lead', district:'SITAPUR', block:'' },
                       { name:'Vikrant kumar', designation:'District Program Officer', district:'SITAPUR', block:'' },

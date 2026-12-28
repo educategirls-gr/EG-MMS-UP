@@ -32,9 +32,10 @@ The system now covers the whole loop:
 Browser (phone mostly)
    |
    |-- dataimpact.in  (GitHub Pages, static)
-   |      index.html        sign-in
+   |      index.html        sign-in (built from web/index/)
    |      dashboard.html    the officer app (built from web/dashboard/)
    |      report.html + 3   the open analytics portal (built from web/report/)
+   |      look/*.webp       the pictures of the look: the ghat, silk, gold border, lamp
    |      data/*.json       a snapshot of public data, rebuilt periodically
    |
    +-- Apps Script web app  (one URL, doGet and doPost)
@@ -50,7 +51,7 @@ Browser (phone mostly)
 | | |
 |---|---|
 | Backend | Google Apps Script, 22 numbered files (`01_Config.gs` to `23_EmployeeLookup.gs`; 22 is not used yet) and `Setup.gs`. Until 27 Dec 2026 this was one file, `Code.gs` |
-| Frontend | Three hand written HTML pages, no framework, no build step for the app |
+| Frontend | HTML, CSS and plain JavaScript, no framework. Sign-in, the app and the portal are joined from `web/` by `build-pages.js` |
 | Database | One Google Spreadsheet, nine tabs, and three more the app writes as a record |
 | Hosting | GitHub Pages on a custom domain, `dataimpact.in` |
 | Deployment | `clasp` for the script, `git push` for the site |
@@ -73,7 +74,7 @@ That decision has three consequences that shape the whole system:
 
 **GitHub Pages for the frontend** rather than serving HTML from Apps Script. Apps Script can serve pages, but every page load would then cross that slow front door. Static files from a CDN arrive in half a second. This is the single biggest speed decision in the project.
 
-**No framework.** Three HTML files with plain JavaScript. A build step would add a barrier between a change and seeing it work, and the whole app is about 6,000 lines of markup and script. React would have cost more than it returned here.
+**No framework.** Plain HTML, CSS and JavaScript, about 9,800 lines in all. The one build step, added on 27 December 2026, is `node build-pages.js`: it only joins the small files in `web/` into single pages, nothing is compiled. React would have cost more than it returned here.
 
 ---
 
@@ -152,7 +153,7 @@ Postponed keeps Original Date, New Date, Reason, Postponed At. Cancelled keeps R
 
 ### 5.1 Sign-in
 
-**Where:** `docs/index.html`, and `sendOTP`, `verifyOTP`, `loginPassword`, `setPassword` in `06_Login.gs`.
+**Where:** `web/index/` (`page.html`, `style.css`, `js/01_signin.js`; built into `docs/index.html`), and `sendOTP`, `verifyOTP`, `loginPassword`, `setPassword` in `06_Login.gs`.
 
 The first version was a code by email, every time. That meant two round trips through a slow front door plus however long the mail took, and each new code invalidated the one before it, so pressing the button again while waiting left you holding a dead code. On one bad morning it took nine codes to get in.
 
@@ -227,7 +228,7 @@ District filters accept several districts at once, as tap-on tap-off chips behin
 
 ### 5.6 The analytics portal
 
-**Where:** the source is `web/report/`: `page.html`, `style.css` and `js/`. `build-pages.js` puts them together into `docs/report.html`, then generates three more from it by swapping one marker line, `var PORTAL_VIEW = '...'; /* BUILD:VIEW */`.
+**Where:** the source is `web/report/`: `page.html`, `style.css` and `js/`, with what it shares with the other pages from `web/shared/`. `build-pages.js` puts them together into `docs/report.html`, then generates three more from it by swapping one marker line, `var PORTAL_VIEW = '...'; /* BUILD:VIEW */`.
 
 | Page | Shows |
 |---|---|
@@ -236,7 +237,7 @@ District filters accept several districts at once, as tap-on tap-off chips behin
 | teamperformance.html | Who did how many, and coverage gaps |
 | stakeholders.html | Relationships by office, transfers, coverage |
 
-**After any edit to `web/report/`, run `node build-pages.js` and commit it with all four pages.** Never hand edit any of the four in `docs/`; `scripts/tests/page-build.test.js` fails until they match the source.
+**After any edit to `web/report/` or `web/shared/`, run `node build-pages.js` and commit it with all the pages it writes.** Never hand edit any of the four in `docs/`; `scripts/tests/page-build.test.js` fails until they match the source.
 
 **The way back to the app.** The side menu and the phone's bottom bar start with a link to `dashboard.html`: "Back to Dashboard" / "Home" for someone signed in, "Sign in" for anyone else, whom `dashboard.html` sends on to the sign-in page. Inside the dashboard the portal has no menu of its own, so the link does not show there.
 
@@ -396,7 +397,7 @@ reads like a version rather than a serial number. It is written into the HTML ra
 point: a page served from a stale cache shows the stale number, and that is the
 only way anyone can tell that is what happened.
 
-**Bump it in all three files on every deploy**, `docs/index.html`,
+**Bump it in all three files on every deploy**, `web/index/page.html`,
 `web/dashboard/page.html` and `web/report/page.html`, then run `node build-pages.js`. A
 version number that stops moving is worse than none, because people start
 trusting it.
@@ -405,7 +406,9 @@ trusting it.
 
 - **Never run `clasp pull`.** `.clasp.json` has an absolute `rootDir`, so it writes `01_Config.js`, `02_Cache.js` and so on next to the real `.gs` files and those get pushed as duplicate definitions.
 - **`clasp push` uploads every `.js` and `.html` in rootDir** unless `.claspignore` excludes it. A plain Node script at the root took the entire web app down once with `require is not defined`. `.claspignore` currently holds `docs/**`, `.git/**`, `*.md`, `.claspignore`, `build-pages.js`, `*.sh`, `scripts/**`, `.github/**`, `.claude/**`, `web/**`.
-- **The app page and the portal are built: edit `web/`, never `docs/dashboard.html` or `docs/report.html`.** Since 27 Dec 2026 the app's source is `web/dashboard/` (`page.html`, `style.css`, `js/01_setup.js` to `js/14_staff_manage.js`) and the portal's is `web/report/` the same way. `node build-pages.js` puts each together into the one page that goes live, exactly as before for the browser. A hand edit to a built page is lost at the next build.
+- **The sign-in page, the app page and the portal are built: edit `web/`, never `docs/index.html`, `docs/dashboard.html` or `docs/report.html`.** Since 27 Dec 2026 the app's source is `web/dashboard/` (`page.html`, `style.css`, `js/01_setup.js` to `js/15_look.js`) and the portal's is `web/report/` the same way (to `js/10_look.js`). The sign-in page followed a day later (`web/index/`). `node build-pages.js` puts each together into the one page that goes live, exactly as before for the browser. A hand edit to a built page is lost at the next build.
+- **The look is in one place: `web/shared/`.** `look.css` has the colours, the icons, the buttons, the boxes to type in and the tags of all three pages; its first lines say how to use them. `look.js` draws a tag, a lamp, a waiting box and an empty box. `scene.js` shows the ghat in the header, moves its water and floats the new year on it from 25 December to 15 January; the year comes from the date, so nothing has to be changed next winter. The pictures are files in `docs/look/`, and these with `scene.js` are what another state replaces. An icon is a class name, so a misspelt one shows nothing and gives no error: `scripts/tests/look.test.js` catches it, and a picture that is named but not there. No emoji on the pages; they look different on every phone.
+- **The sign-in page's script is `web/index/js/01_signin.js`.** The picture beside it has a `<script>` of its own on purpose, so that nothing in a picture can stop a sign-in. After any change to that page run `node scripts/tests/signin-page.test.js`, which walks every way in with a made-up server.
 - **Run `node scripts/tests/run-all.js` before every push.** GitHub runs the same tests on each push and emails if one fails; it does not stop the website from publishing.
 - **Editing a form field: change `web/dashboard/page.html` (and the code in `web/dashboard/js/`), then build.** The root `MeetingForm.html` and `Index.html` are the legacy Apps Script frontend and are not what anyone sees.
 - **`appsscript.json` must keep `ANYONE_ANONYMOUS`.** A local copy once had `ANYONE` and pushing it would have changed who can reach the app.

@@ -1,27 +1,32 @@
-  // ── Success Modal ────────────────────────────────────────────
+  // ── Success box ──────────────────────────────────────────────
   var _justSaved = null;   // a plan whose time has already passed, to record straight away
   function showSuccessModal(meetingId) {
-    showSuccessPart('plan', 'Meeting Plan Saved!');
-    document.getElementById('success-mtg-id').textContent = 'Meeting ID: ' + meetingId;
-    var cb = document.getElementById('success-conduct-btn');
-    if (cb) cb.style.display = (_justSaved && _justSaved.id === meetingId) ? '' : 'none';
-    document.getElementById('success-overlay').style.display = '';
-    document.getElementById('success-modal').style.display   = '';
+    var m = planCopy();   // read off the form, which is emptied right after this
+    m.id = meetingId;
+    document.getElementById('success-conduct-btn').style.display = (_justSaved && _justSaved.id === meetingId) ? '' : 'none';
+    showSuccessPart('plan', 'Meeting Plan Saved!', 'This meeting will appear in Manage Meetings.', m);
   }
-  // The green box serves a plan and a held meeting, each with its own part. They
+  // One box serves a plan and a held meeting, each with its own part. They
   // shared one until 27 Dec 2026: after a meeting was conducted, every plan saved
-  // later was announced as "Conducted", without the plan's buttons.
-  function showSuccessPart(part, title) {
-    document.getElementById('success-title').textContent = title;
+  // later was announced as "Conducted", without the plan's buttons. The page of
+  // the notebook and the lamp below it are drawn afresh every time.
+  function showSuccessPart(part, title, sub, m) {
+    document.getElementById('success-copy').innerHTML = copyHtml(m, title);
+    document.getElementById('success-lamp').innerHTML = lampLine(part === 'conduct', sub);
     document.getElementById('success-plan').style.display    = part === 'plan' ? '' : 'none';
     document.getElementById('success-conduct').style.display = part === 'conduct' ? '' : 'none';
+    document.getElementById('success-overlay').style.display = '';
+    document.getElementById('success-modal').style.display   = '';
   }
   function closeSuccessModal() {
     document.getElementById('success-overlay').style.display = 'none';
     document.getElementById('success-modal').style.display   = 'none';
+    document.getElementById('success-air').innerHTML = '';   // the lamps rising behind it
   }
   function newMeetingFromSuccess()  { closeSuccessModal(); resetForm(); showView('create'); }
   function goToManageFromSuccess()  { closeSuccessModal(); showView('manage'); }
+  var _heldNow = '';   // the meeting just recorded as held: My Meetings lights its lamp
+  function goToMyMeetingsFromSuccess() { closeSuccessModal(); _justHeld = _heldNow; showView('list'); }
   // Planned after it happened: open its conduct form at once, with its own day and time.
   function conductFromSuccess() {
     var js = _justSaved;
@@ -55,8 +60,9 @@
     _toastTimer = setTimeout(function() { t.style.display = 'none'; }, duration || 3500);
   }
 
-  // ── Sidebar toggle ───────────────────────────────────────────
+  // ── The whole menu on a phone (More) ─────────────────────────
   function toggleSidebar() {
+    toggleFan(false);
     document.getElementById('sidebar').classList.toggle('mob-open');
     document.getElementById('mob-overlay').classList.toggle('mob-open');
   }

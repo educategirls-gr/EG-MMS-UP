@@ -18,10 +18,10 @@ const ok = (label, cond, extra) => { console.log((cond ? 'ok   ' : 'FAIL ') + la
 
   const src = page.slice(page.indexOf('  function paintHomeLinks()'), page.indexOf('\n  }', page.indexOf('  function paintHomeLinks()')) + 4);
   const words = (local, session, broken) => {
-    const els = { 'nav-home-txt': { textContent: 'Back to Dashboard' }, 'mob-nav-home': { textContent: 'Home' } };
+    const els = { 'nav-home-txt': { textContent: 'Back to Dashboard' }, 'mob-nav-home-txt': { textContent: 'Home' } };
     const store = (v) => ({ getItem: (k) => { if (broken) throw new Error('blocked'); return k === 'eg_grm_session' ? v : null; } });
     new Function('document', 'localStorage', 'sessionStorage', src + '\npaintHomeLinks();')({ getElementById: (id) => els[id] || null }, store(local), store(session));
-    return els['nav-home-txt'].textContent + ' / ' + els['mob-nav-home'].textContent;
+    return els['nav-home-txt'].textContent + ' / ' + els['mob-nav-home-txt'].textContent;
   };
   ok(name + ': signed in', words('{"email":"a"}', null) === 'Back to Dashboard / Home');
   ok(name + ': signed in on this tab only', words(null, '{"email":"a"}') === 'Back to Dashboard / Home');

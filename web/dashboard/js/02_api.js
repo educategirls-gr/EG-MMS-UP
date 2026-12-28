@@ -106,12 +106,14 @@
     selectedMeetingType = type;
     document.querySelectorAll('.mtg-type-card').forEach(function(c) { c.classList.remove('selected'); });
     el.classList.add('selected');
+    paintPlanCopy();
     if (typeof savePlanDraft === 'function') savePlanDraft();
   }
   function setDuration(dur, el) {
     selectedDuration = dur;
     document.querySelectorAll('.dur-btn').forEach(function(b) { b.classList.remove('selected'); });
     el.classList.add('selected');
+    paintPlanCopy();
     if (typeof savePlanDraft === 'function') savePlanDraft();
   }
 
@@ -154,13 +156,11 @@
       document.getElementById('p-district-switch-row').style.display = 'flex';
     }
 
-    // Role badge
-    var _roleColors = { 'State': '#10B981', 'District': '#3B82F6', 'Field': '#F59E0B', 'Zone': '#7C3AED' };
+    // Role badge, its colour in style.css (.profile-badge)
     var _role = SESSION.role || '';
     var _rbadge = document.getElementById('p-role-badge');
     _rbadge.textContent = _role + ' Level';
-    _rbadge.style.background = _roleColors[_role] || '#6B7280';
-    _rbadge.style.color = '#fff';
+    _rbadge.setAttribute('data-role', _role);
 
     // Show role-specific meetings tab. Block staff see their own block; field
     // staff who work across the district have none, so there is no list to show.
@@ -199,6 +199,7 @@
         }
       }
       refreshBlockOptions();
+      paintPlanCopy();
       return true;
     }
     fillPlanDistricts(planDistrictsLocal());
@@ -229,6 +230,8 @@
     document.getElementById('meetingDate').value = today;
     // A day back is allowed: called in, met, and planned afterwards.
     document.getElementById('meetingDate').min   = dayStr(new Date(Date.now() - 864e5));
+    paintHello();
+    paintPlanCopy();
 
     // Posts and purposes straight from the page, so the form is usable at once,
     // and a saved draft can go back in now rather than after the round trip.
@@ -249,10 +252,12 @@
     setTimeout(function() {
       gasFetch('getMyMeetings', { email: SESSION.email }, function(list) {
         _manageCache = { data: list, ts: Date.now() };
+        paintHello();
       }, function(){});
       gasFetch('getAllMyMeetings', { email: SESSION.email }, function(list2) {
         _mymCache = { data: list2 || [], ts: Date.now() };
         _mymAll   = _mymCache.data;
+        paintHello();
       }, function(){});
     }, 800);
   };
