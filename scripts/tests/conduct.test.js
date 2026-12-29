@@ -35,7 +35,7 @@ function world(opts) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty: noop }) },
     SpreadsheetApp: { openById: () => { if (opts.sheetDown) throw new Error('Service Spreadsheets timed out'); return { getSheetByName: (n) => sheets[n] ? sheet(sheets[n]) : null }; } },
     DocumentApp: chain,
-    DriveApp: { Access: {}, Permission: {}, getFoldersByName: () => ({ hasNext: () => true, next: () => folder('UP') }), getRootFolder: () => folder('root'), getFileById: () => ({ setSharing: noop, moveTo: noop }) },
+    DriveApp: { Access: {}, Permission: {}, getFoldersByName: () => ({ hasNext: () => true, next: () => folder('UP') }), getRootFolder: () => { if (opts.during) opts.during(sheets); return folder('root'); }, getFileById: () => ({ setSharing: noop, moveTo: noop }) },
   };
   vm.createContext(ctx);
   require('./gs-source').run(ctx);
@@ -75,6 +75,19 @@ w = world({ sheetDown: true });
 r = w.ctx.conductMeeting(P('MTG-T1', NOTE));
 ok('a failing save reports the failure', r.success === false && /timed out/.test(r.message || ''), JSON.stringify(r));
 ok('...and still releases the guard', !('conducting_MTG-T1' in w.cache));
+
+// The photos take up to a minute. A plan above this one deleted in that time
+// moves its row up: the status must still land on this meeting, on no other.
+let gone = 0;
+w = world({ during: (sheets) => { if (!gone++) sheets['Plan Meetings'].splice(1, 1); } });      // MTG-T1 goes
+r = w.ctx.conductMeeting(Object.assign(P('MTG-T2', NOTE), { photos: [{ data: 'x', type: 'image/jpeg' }] }));
+const st = (id) => (w.sheets['Plan Meetings'].find(x => x[0] === id) || [])[13];
+ok('a plan above it is deleted while the photos upload: Conducted lands on this meeting', r.success === true && gone > 0 && st('MTG-T2') === 'Conducted', JSON.stringify(w.sheets['Plan Meetings']));
+ok('...and not on the next one', !st('MTG-T3'), st('MTG-T3'));
+gone = 0;
+w = world({ during: (sheets) => { if (!gone++) sheets['Plan Meetings'].splice(2, 1); } });      // MTG-T2 itself goes
+r = w.ctx.conductMeeting(Object.assign(P('MTG-T2', NOTE), { photos: [{ data: 'x', type: 'image/jpeg' }] }));
+ok('its own plan row is gone by then: the meeting is saved, no other plan is marked', r.success === true && conducted(w) === 1 && !st('MTG-T1') && !st('MTG-T3'), JSON.stringify(w.sheets['Plan Meetings']));
 
 // The page: a lost reply is looked up before anyone is told it failed.
 const page = fs.readFileSync('docs/dashboard.html', 'utf8');

@@ -10,7 +10,7 @@
 //   f.call('POST', 'staffSave', token, body)
 function makeFake(sheets, opt) {
   opt = opt || {};
-  const noop = () => {}, props = {}, cache = {}, state = { formulaIn: '', beforeWrite: null };
+  const noop = () => {}, props = {}, cache = {}, state = { formulaIn: '', beforeWrite: null, events: {}, onEvent: null };
   const sheet = (name) => {
     const rows = sheets[name];
     const cell = (r, c) => { const v = (rows[r - 1] || [])[c - 1]; return v == null ? '' : v; };
@@ -23,7 +23,7 @@ function makeFake(sheets, opt) {
       getRange: (r, c, nr, nc) => {
         nr = nr || 1; nc = nc || 1;
         const grid = (fn) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => fn(r + i, c + j)));
-        return {
+        const range = {
           getValue: () => cell(r, c), getValues: () => grid(cell),
           getFormulas: () => grid((a, b) => (name === state.formulaIn && b === 1 ? '=SORT(X:X)' : '')),
           setValue: (v) => { while (rows.length < r) rows.push([]); rows[r - 1][c - 1] = v; },
@@ -31,18 +31,25 @@ function makeFake(sheets, opt) {
           setValues: (vals) => {
             if (vals.length !== nr || vals.some(x => x.length !== nc)) throw new Error('setValues: the data is not the size of the range');
             vals.forEach((vr, i) => { while (rows.length < r + i) rows.push([]); vr.forEach((v, j) => { const x = rows[r - 1 + i]; x[c - 1 + j] = x.merged && c + j === 2 ? '' : v; }); });
+            return range;
           },
-          setNumberFormat: noop };
+          setNumberFormat: noop, setFontWeight: () => range };
+        return range;
       },
+      setFrozenRows: noop,
       appendRow: (a) => rows.push(a.slice()),
       insertRowsAfter: (at, n) => { rows.splice.apply(rows, [at, 0].concat(Array.from({ length: n }, () => { const x = []; if ((rows[at - 1] || {}).merged) x.merged = true; return x; }))); },
-      deleteRow: (n) => { if (n < 1 || n > rows.length) throw new Error('deleteRow: no such row'); rows.splice(n - 1, 1); }
+      deleteRow: (n) => { if (n < 1 || n > rows.length) throw new Error('deleteRow: no such row'); rows.splice(n - 1, 1); },
+      deleteRows: (n, many) => { if (n < 1 || many < 1 || n + many - 1 > rows.length) throw new Error('deleteRows: no such rows'); rows.splice(n - 1, many); }
     };
   };
   const ss = { getSheetByName: (n) => (sheets[n] ? sheet(n) : null), getSheets: () => Object.keys(sheets).map(sheet),
                insertSheet: (n) => { sheets[n] = []; return sheet(n); } };
+  // state.events holds the calendar: id -> title. state.onEvent runs while one is being made.
+  const event = (id) => ({ getId: () => id, deleteEvent: () => { delete state.events[id]; } });
+  const newEvent = (title) => { const id = 'new-' + (Object.keys(state.events).length + 1); state.events[id] = title; if (state.onEvent) state.onEvent(title); return event(id); };
   const ctx = {
-    console, Logger: { log: noop }, MailApp: { sendEmail: noop }, CalendarApp: { getDefaultCalendar: () => ({}) },
+    console, Logger: { log: noop }, MailApp: { sendEmail: noop }, CalendarApp: { getDefaultCalendar: () => ({ getEventById: (id) => (id in state.events ? event(id) : null), createEvent: newEvent, createAllDayEvent: newEvent }) },
     SpreadsheetApp: { flush: noop, openById: () => ss },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: noop, releaseLock: noop }) },
     Session: { getScriptTimeZone: () => 'Asia/Kolkata' },

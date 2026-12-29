@@ -27,11 +27,16 @@ const DB = [['District', 'Block', 'Employee Name', 'Designation', 'Email', 'Role
   ['MAHRAJGANJ', 'NAUTANWA', 'Nina Near', 'Block Program Officer', 'nina.near' + D, 'Field', 'GONDA', ''],
   ['MAHRAJGANJ', 'MAHRAJGANJ', 'Tara Two', 'Program Associate', 'tara.two' + D, 'Field', 'GONDA', '']];
 const col = (head, list) => [[head]].concat(list.map(x => [x]));
+// Nina: one meeting held, one planned, one postponed, one not conducted. Removing her takes the last three.
+const meet = (n, id, who, status, more) => { const r = new Array(n).fill(''); Object.assign(r, { 0: id, 1: 'MAHRAJGANJ', 2: 'Nina Near', 3: 'Block Program Officer', 4: who + D, 5: '2030-01-20', 9: 'Official', 10: 'BSA', 11: 'Enrollment' }, more || {}); if (status) r[13] = status; return r; };
 const SHEETS = { Employee_DB: DB,
   'Stakeholder Type ': col('Stakeholder Type ', ['BSA', 'DIET Principal', 'ABSA', 'CDO', 'Teacher', 'Other']),
   'Meeting Purpose': col('Meeting Purpose', ['Enrollment', 'Learning', 'Review Meeting']),
   'Departments': col('Department', ['Education Department', 'School', 'Other']),
-  'Plan Meetings': [new Array(25).fill('h')], 'Conducted Meetings': [new Array(36).fill('h')] };
+  'Plan Meetings': [new Array(25).fill('h'), meet(25, 'MTG-1', 'nina.near', 'Conducted'), meet(25, 'MTG-2', 'nina.near', 'Planned'), meet(25, 'MTG-3', 'om.one', 'Planned', { 1: 'GONDA', 2: 'Om One' }),
+    meet(25, 'MTG-4', 'nina.near', 'Postponed'), meet(25, 'MTG-5', 'nina.near', 'Cancelled')],
+  'Conducted Meetings': [new Array(36).fill('h'), meet(36, 'MTG-1', 'nina.near', '2026-11-02')],
+  'Cancelled Meetings': [new Array(17).fill('h'), meet(17, 'MTG-5', 'nina.near', '', { 15: 'Officer on leave' })] };
 
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const STUB = `<script>

@@ -68,8 +68,8 @@
     'Pick a district first.': 'पहले जनपद चुनें।',
     'No one matches.': 'कोई नहीं मिला।',
     'No changes made here yet.': 'यहाँ से अभी कोई बदलाव नहीं हुआ।',
-    'Their sign-in stops at once. Their meetings stay as they are, and their row is kept in the Removed Staff tab of the sheet.':
-      'उनका साइन इन तुरंत बंद हो जाएगा। उनकी बैठकें जैसी हैं वैसी रहेंगी, और उनकी पंक्ति शीट के Removed Staff टैब में रखी जाएगी।',
+    'Their sign-in stops at once. The meetings they have held stay. Those not held (planned, postponed or not conducted) are removed too. A copy of everything is kept in the sheet.':
+      'उनका साइन इन तुरंत बंद हो जाएगा। उनकी जो बैठकें हो चुकी हैं वे रहेंगी। जो नहीं हुईं (नियोजित, स्थगित या संपन्न नहीं हुई) वे भी हट जाएँगी। सबकी प्रति शीट में रखी जाएगी।',
     'e.g. Left the organisation': 'जैसे: संस्था छोड़ दी',
     'Staff Manage is not available for your login.': 'आपके लॉगिन के लिए स्टाफ़ प्रबंधन उपलब्ध नहीं है।',
     // Admin page, Lists tab

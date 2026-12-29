@@ -141,7 +141,13 @@ function syncCalendarEvents(mode, limit) {
       var opts = { description:desc + (hasTime ? '' : '\nTime not specified when planned'), location:(data[i][1]||'').toString(), guests:guests, sendInvites:true };
       var ev = hasTime ? cal.createEvent(title, start, end, opts)
                        : cal.createAllDayEvent(title, start, opts);
-      if (mode==='live') sh.getRange(i+1, COL_CAL_EVENT).setValue(ev.getId());
+      if (mode==='live') {
+        // The rows were read before all these events were made; look this one up
+        // again. A plan deleted in the meantime takes its new event with it.
+        var at = planRowNow_(sh, i, data[i][0]);
+        if (at > 0) sh.getRange(at+1, COL_CAL_EVENT).setValue(ev.getId());
+        else { ev.deleteEvent(); continue; }
+      }
       done++; out.push(title + ' @ ' + start + ' -> ' + guests);
     } catch(e){ out.push('FAIL ' + data[i][0] + ' ' + e.message); }
   }

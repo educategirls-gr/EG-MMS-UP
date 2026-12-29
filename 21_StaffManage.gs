@@ -6,7 +6,9 @@
 // knowing the link is not enough.
 // Every change goes in the Staff Changes tab (who, when, before, after), and a
 // removed person's rows are copied to the Removed Staff tab before they go, so
-// nothing is lost. Nobody can change or remove their own row. After each
+// nothing is lost. Their meetings that were never held go too, with a copy in
+// Deleted Meetings; those they held stay (staffPlansOut_). Nobody can change or
+// remove their own row. After each
 // change the sign-in copy is refreshed and every cache cleared: someone added
 // can sign in at once, someone removed is shown "access revoked" on their next
 // page load. A transfer reaches a person already signed in at their next
@@ -278,6 +280,7 @@ function staffWrite_(sh, row, values) {
   rg.setValues(values);
 }
 function staffRowsAre_(sh, rows, email) {
+  SpreadsheetApp.flush();   // so that this reads the sheet as it is now
   return rows.every(function(r) { return (sh.getRange(r, 5).getValue() || '').toString().trim().toLowerCase() === email; });
 }
 
@@ -406,6 +409,63 @@ function staffSaveLocked_(me, body) {
   return { success: true, email: orig, changed: true, message: n.name + ' updated (' + what.join(', ') + '). It applies from their next sign-in.' };
 }
 
+// Someone removed takes the meetings they never held with them (Alok, 29 Dec
+// 2026): planned, follow-up, postponed and not conducted. A meeting that was held
+// stays, so the reports keep it. Every plan row is copied whole to Deleted
+// Meetings first. A not conducted meeting also has a row in Cancelled Meetings,
+// which the lists read by itself, so that one goes too and its reason is kept in
+// the copy. Postponed Meetings is only a history: a row whose plan is gone is
+// shown nowhere. The plan rows go last, so when something fails half way the same
+// removal done again finds what is left.
+function staffPlansOut_(ss, email, by, reason) {
+  var out = { gone: 0, held: 0, events: [], moved: false }, sh = ss.getSheetByName(MEETINGS_SHEET);
+  if (!sh) return out;
+  var d = sh.getDataRange().getValues(), con = ss.getSheetByName(CONDUCTED_SHEET), held = {}, rows = [], going = {}, i, id;
+  if (con) con.getRange(1, 1, Math.max(1, con.getLastRow()), 1).getValues().forEach(function(r) { held[staffId_(r)] = 1; });
+  for (i = 1; i < d.length; i++) {
+    id = staffId_(d[i]);
+    if (!id || (d[i][4] || '').toString().trim().toLowerCase() !== email) continue;
+    if ((d[i][13] || '').toString().trim() === 'Conducted' || held[id]) { out.held++; continue; }
+    rows.push(i + 1);
+    going[id] = 1;
+  }
+  if (!rows.length) return out;
+  var xs = ss.getSheetByName(CANCELLED_SHEET), x = xs ? xs.getDataRange().getValues() : [], xRows = [], why = {};
+  for (i = 1; i < x.length; i++) {
+    id = staffId_(x[i]);
+    if (!going[id]) continue;
+    xRows.push(i + 1);
+    why[id] = (x[i][15] || '').toString().trim();
+  }
+  var note = 'Officer removed from the staff list' + (reason ? ' (' + reason + ')' : '');
+  var mine = rows.map(function(r) { return d[r - 1]; });
+  archiveDeleted_(d[0], mine, by, mine.map(function(r) { return note + (why[staffId_(r)] ? '. Not conducted: ' + why[staffId_(r)] : ''); }));
+  if (!staffDropRows_(xs, xRows, x) || !staffDropRows_(sh, rows, d)) { out.moved = true; return out; }
+  out.gone = rows.length;
+  mine.forEach(function(r) { if (r[COL_CAL_EVENT - 1] && r[13] !== 'Cancelled') out.events.push(r[COL_CAL_EVENT - 1]); });
+  return out;
+}
+function staffId_(row) { return ((row && row[0]) || '').toString().trim(); }
+// Deletes these rows of a meeting tab from the bottom up, neighbours together,
+// but only if each still holds the meeting it held when it was read (`was`).
+function staffDropRows_(sh, rows, was) {
+  if (!rows.length) return true;
+  SpreadsheetApp.flush();
+  var now = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues();
+  if (!rows.every(function(r) { return staffId_(now[r - 1]) === staffId_(was[r - 1]); })) return false;
+  for (var e = rows.length - 1, s; e >= 0; e = s - 1) {
+    for (s = e; s > 0 && rows[s - 1] === rows[s] - 1; s--) {}
+    sh.deleteRows(rows[s], e - s + 1);
+  }
+  return true;
+}
+// What the page says about them after a removal.
+function staffPlansText_(m) {
+  return (!m.gone ? '' : (m.gone === 1 ? ' 1 meeting that was not held is' : ' ' + m.gone + ' meetings that were not held are') +
+                         ' removed too, with a copy in the ' + DELETED_SHEET + ' tab.') +
+         (!m.held ? '' : m.held === 1 ? ' The meeting they held stays.' : ' The ' + m.held + ' meetings they held stay.');
+}
+
 function staffRemove(session, body) {
   var me = (session && session.email || '').toString().trim().toLowerCase();
   if (!isStaffAdmin_(me)) return { success: false, message: 'FORBIDDEN' };
@@ -420,12 +480,21 @@ function staffRemove(session, body) {
   if (prev) return prev;
   var down = staffDown_();
   if (down) return down;
+  var m = null, cleared = false;
   var res = withScriptLock_(function() {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sh = ss.getSheetByName(EMPLOYEE_SHEET);
     if (!sh) return { success: false, message: EMPLOYEE_SHEET + ' not found' };
     var v = sh.getDataRange().getValues(), p = staffPeople_(v).by[email];
     if (!p) return { success: true, email: email, changed: false, message: email + ' is not in the staff list (already removed).' };
     // Read again just before writing: the rows are deleted only if they are still this person's.
+    if (!staffRowsAre_(sh, p.rows, email))
+      return { success: false, message: 'The staff list changed while removing. Refresh and try again.' };
+    // Their meetings first: if that fails they are still in the list, and it can be done again.
+    var o = staffPerson_(p);
+    cleared = true;
+    try { m = staffPlansOut_(ss, email, me, reason); }
+    catch (e) { return { success: false, message: o.name + ' is not removed yet: their meetings could not be cleared (' + e.message + '). Please try again.' }; }
+    if (m.moved) return { success: false, message: 'The meetings changed while removing. Refresh and try again.' };
     if (!staffRowsAre_(sh, p.rows, email))
       return { success: false, message: 'The staff list changed while removing. Refresh and try again.' };
     // The copies are kept first, so nothing is lost even if the delete fails.
@@ -436,9 +505,10 @@ function staffRemove(session, body) {
       bin.appendRow(cur.concat([staffNow_(), me, staffSafe_(reason)]));
     });
     for (var i = p.rows.length - 1; i >= 0; i--) sh.deleteRow(p.rows[i]);
-    var o = staffPerson_(p), msg = o.name + ' removed. ' + (p.rows.length > 1 ? 'Their ' + p.rows.length + ' rows are' : 'Their row is') +
-                                   ' kept in the ' + STAFF_REMOVED_SHEET + ' tab.';
-    staffLog_(ss, me, 'Remove', o, staffText_(o), '', reason);
+    var msg = o.name + ' removed. ' + (p.rows.length > 1 ? 'Their ' + p.rows.length + ' rows are' : 'Their row is') +
+              ' kept in the ' + STAFF_REMOVED_SHEET + ' tab.' + staffPlansText_(m);
+    staffLog_(ss, me, 'Remove', o, staffText_(o), '',
+              [reason, m.gone ? m.gone + ' meeting' + (m.gone === 1 ? '' : 's') + ' not held removed too' : ''].filter(String).join('. '));
     // Someone removed loses the Staff Manage access too, so adding them back later does not bring it back.
     var admins = staffAdmins_();
     if (admins.indexOf(email) !== -1) {
@@ -449,7 +519,8 @@ function staffRemove(session, body) {
     if (la.indexOf(email) !== -1) listsAdminsWrite_(la.filter(function(x) { return x !== email; }));
     return { success: true, email: email, changed: true, message: msg };
   });
-  if (res && res.success && res.changed) staffAfterChange_([email]);
+  if (cleared) staffAfterChange_([email]);
+  if (res && res.changed) m.events.forEach(calEventDrop_);   // after the lock: the calendar is slow
   if (reqId && res) cPut('staffreq_' + reqId, res, 1800);
   return res;
 }

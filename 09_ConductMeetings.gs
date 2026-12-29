@@ -226,7 +226,8 @@ function conductMeetingNow_(payload) {
       if (!cSheet.getRange(1, COL_CON_SKBLOCK).getValue()) cSheet.getRange(1, COL_CON_SKBLOCK).setValue('Stakeholder Block');
       var skBlock = (payload.adhikariBlock || '').toString().trim();
       if (!skBlock && planSheet && planRowIdx > 0) {
-        skBlock = (planSheet.getRange(planRowIdx + 1, COL_PLAN_SKBLOCK).getValue() || '').toString().trim();
+        planRowIdx = planRowNow_(planSheet, planRowIdx, payload.meetingId);
+        if (planRowIdx > 0) skBlock = (planSheet.getRange(planRowIdx + 1, COL_PLAN_SKBLOCK).getValue() || '').toString().trim();
       }
       if (skBlock) cSheet.getRange(clr, COL_CON_SKBLOCK).setValue(skBlock);
       if (!cSheet.getRange(1, COL_CON_OUTCOME).getValue()) cSheet.getRange(1, COL_CON_OUTCOME).setValue('Outcome');
@@ -243,7 +244,8 @@ function conductMeetingNow_(payload) {
 
     // 5. Update status in Plan Meetings to "Conducted" - NEVER delete, keeps master ledger intact for dashboard reporting
     if (planSheet && planRowIdx > 0) {
-      planSheet.getRange(planRowIdx + 1, 14).setValue('Conducted');
+      planRowIdx = planRowNow_(planSheet, planRowIdx, payload.meetingId);
+      if (planRowIdx > 0) planSheet.getRange(planRowIdx + 1, 14).setValue('Conducted');
     }
 
     // 6. Send MoM email to colleague
@@ -490,6 +492,18 @@ function withScriptLock_(fn) {
   } finally {
     if (got) { try { lock.releaseLock(); } catch (re) {} }
   }
+}
+// Where a plan row is now. A save that takes long (photos, the MoM, a calendar
+// event) found its row by number at the start, and a plan above it may have been
+// deleted since: written by the old number, the status would land on someone
+// else's meeting. idx counts from 0, as in getValues; -1 when the plan is gone.
+function planRowNow_(sheet, idx, id) {
+  id = (id || '').toString().trim();
+  try { SpreadsheetApp.flush(); } catch (fe) {}   // so that this reads the sheet as it is now
+  if (idx > 0 && (sheet.getRange(idx + 1, 1).getValue() || '').toString().trim() === id) return idx;
+  var v = sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), 1).getValues();
+  for (var i = v.length - 1; i >= 1; i--) if (id && (v[i][0] || '').toString().trim() === id) return i;
+  return -1;
 }
 // A date cell and the "2026-10-03" the page sends compare equal through this.
 function dayKey_(v) {

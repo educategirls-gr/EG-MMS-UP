@@ -383,7 +383,8 @@ function PLAN_deleteBlank() {
 // ── Deleted meetings ────────────────────────────────────────────────────
 // A plan row is never simply thrown away: it is copied here first, with when,
 // by whom and why, so anything removed by mistake can be put back by copying
-// the row (from column D on) into Plan Meetings.
+// the row (from column D on) into Plan Meetings. `reason` is one text for all the
+// rows, or a list with one for each.
 var DELETED_SHEET = 'Deleted Meetings';
 var PLAN_STILL_A_PLAN = { 'Planned':1, 'Follow-up':1, '':1 };
 function archiveDeleted_(header, rows, by, reason) {
@@ -399,8 +400,8 @@ function archiveDeleted_(header, rows, by, reason) {
     sh.getRange(1, width).setValue(header[header.length - 1]);   // a column the plan sheet got later
   }
   var now = new Date().toLocaleString('en-IN');
-  var out = rows.map(function(r) {
-    var x = [now, by, reason].concat(r.map(function(v) {
+  var out = rows.map(function(r, k) {
+    var x = [now, by, Array.isArray(reason) ? reason[k] : reason].concat(r.map(function(v) {
       return (typeof v === 'string' && /^[=+\-@]/.test(v)) ? "'" + v : v;   // text stays text
     }));
     while (x.length < width) x.push('');
