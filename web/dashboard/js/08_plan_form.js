@@ -26,7 +26,9 @@
       forceLogout('Your access has been revoked. Please contact Admin.');
       return;
     }
-    stShowNav(!!(data && data.canManageStaff), !!(data && data.canManageLists));
+    // Only a real answer decides about the Admin menu item. A reply such as
+    // "being repaired right now" says nothing about it and leaves it alone.
+    if (data && typeof data.canManageStaff === 'boolean') stShowNav(data.canManageStaff, !!data.canManageLists);
     _blocksByDistrict = (data && data.blocksByDistrict) || {};
     _metBefore = (data && data.metBefore) || [];
     refreshBlockOptions();

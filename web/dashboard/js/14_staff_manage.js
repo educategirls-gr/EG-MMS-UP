@@ -12,8 +12,23 @@
   // lists: getDropdownData said canManageLists. The menu item is
   // then called Admin and the page gets a Lists tab; for everyone else it is
   // Staff Manage exactly as before.
+  // The answer is also kept in this browser, for this person only. It can take
+  // half a minute to come, and the item used to stay hidden all that time, or
+  // for the whole visit when every try was refused. stNavAtStart shows it from
+  // what was kept, and the answer then corrects it. That opens nothing: the
+  // server checks every action again.
+  function stNavKey() { return 'eg_staff_nav_' + String(SESSION.email || '').trim().toLowerCase(); }
+  function stNavAtStart() {
+    var was = '';
+    try { was = localStorage.getItem(stNavKey()) || ''; } catch (e) {}
+    if (was === 'admin' || was === 'staff') stShowNav(true, was === 'admin');
+  }
   function stShowNav(on, lists) {
     _st.lists = !!lists;
+    try {
+      if (on || lists) localStorage.setItem(stNavKey(), lists ? 'admin' : 'staff');
+      else localStorage.removeItem(stNavKey());
+    } catch (e) {}
     var n = document.getElementById('nav-staff'); if (n) n.style.display = (on || lists) ? '' : 'none';
     var lab = document.getElementById('nav-staff-label'), ic = document.getElementById('nav-staff-icon');
     if (lab) lab.textContent = lists ? 'Admin' : 'Staff Manage';

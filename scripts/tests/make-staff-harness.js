@@ -8,6 +8,7 @@
 //   then open http://localhost:8765/_staff_test.html
 //   ...?who=mina   someone the owner gave Staff Manage (no Lists tab)
 //   ...?who=om     an ordinary block officer (no menu item)
+//   ...?slow=6000  the answer that brings the menu item takes 6 seconds, as on a slow day
 //   window.__sheets and window.__props show the pretend sheet.
 const fs = require('fs');
 const { makeFake } = require('./fake-gs');
@@ -36,6 +37,7 @@ const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\
 const STUB = `<script>
 (function(){
   var who = (/[?&]who=(\\w+)/.exec(location.search) || [])[1] || 'alok';
+  var slow = +((/[?&]slow=(\\d+)/.exec(location.search) || [])[1] || 0);
   var WHO = { alok: ['alok.mohan${D}', 'Alok Mohan', 'State'], mina: ['mina.state${D}', 'Mina State', 'State'], om: ['om.one${D}', 'Om One', 'Field'] }[who];
   var FAKE = { name: WHO[1], email: WHO[0], role: WHO[2], designation: 'Test', district: who === 'om' ? 'GONDA' : '', block: who === 'om' ? 'WAZIRGANJ' : '',
                districts: [who === 'om' ? 'GONDA' : ''], token: 'tok-' + WHO[0] };
@@ -62,7 +64,7 @@ const STUB = `<script>
     window.__calls.push(method + ' ' + p.action);
     try { text = api.apiResponse({ parameter: p, postData: opts && opts.body ? { contents: opts.body } : undefined }, method).text; }
     catch (e) { console.error(e); text = JSON.stringify({ success: false, message: 'TEST PAGE: ' + e.message }); }
-    return new Promise(function(res){ setTimeout(function(){ res(new Response(text)); }, 120); });
+    return new Promise(function(res){ setTimeout(function(){ res(new Response(text)); }, p.action === 'getDropdownData' && slow ? slow : 120); });
   };
 })();
 </script>`;

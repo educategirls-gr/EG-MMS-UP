@@ -73,8 +73,9 @@
     <button type="button" class="nav-item" id="nav-state" onclick="showView('state')" style="display:none;">
       <span class="ic i-map"></span><span>State Meetings</span>
     </button>
-    <!-- Only for STAFF_ADMINS: shown when getDropdownData says canManageStaff.
-         Called Admin, with a Lists tab, for those it also says canManageLists. -->
+    <!-- Only for STAFF_ADMINS: shown when getDropdownData says canManageStaff, and
+         at once on later visits (stNavAtStart). Called Admin, with a Lists tab,
+         for those it also says canManageLists. -->
     <button type="button" class="nav-item" id="nav-staff" onclick="showView('staff')" style="display:none;">
       <span class="ic i-people" id="nav-staff-icon"></span><span id="nav-staff-label">Staff Manage</span>
     </button>
@@ -95,7 +96,7 @@
   </div>
   <div class="sidebar-bottom">
     <button type="button" class="key btn-logout i-out" onclick="logout()">Logout</button>
-    <div class="version">Version 1.55 &middot; 29 Dec 2026</div>
+    <div class="version">Version 1.56 &middot; 29 Dec 2026</div>
   </div>
  </div>
 </div>

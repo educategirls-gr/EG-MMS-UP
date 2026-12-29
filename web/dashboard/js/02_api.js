@@ -176,6 +176,7 @@
     if (_role === 'State') {
       document.getElementById('nav-state').style.display = '';
     }
+    stNavAtStart();   // Admin or Staff Manage, for those who had it last time
 
     // Every role can pick the meeting's district (own scope + state-level extras like LUCKNOW),
     // so anyone can file a meeting held in Lucknow even without a district team there.
@@ -239,10 +240,14 @@
     bindPlanDraft();
     restorePlanDraftOnce();
 
-    gasFetch('getDropdownData', { email: SESSION.email }, populateDropdowns, function() {
-      // The lists from the page are on screen and keep working. Only the
-      // block list and the last-met line have to wait for another visit.
-    });
+    // The lists from the page are on screen and keep working. The block list,
+    // the last-met line and the Admin menu item come with this answer, so when
+    // every try is refused it is asked for again, quietly, twice more.
+    (function askDropdowns(waits) {
+      gasFetch('getDropdownData', { email: SESSION.email }, populateDropdowns, function() {
+        if (waits.length) setTimeout(function() { askDropdowns(waits.slice(1)); }, waits[0]);
+      });
+    })([10000, 30000]);
 
     // Warm Manage and My Meetings so the first tap is instant. Side by side,
     // not one after the other: chained, the second list could not start until

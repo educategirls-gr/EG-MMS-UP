@@ -874,8 +874,9 @@
     <button type="button" class="nav-item" id="nav-state" onclick="showView('state')" style="display:none;">
       <span class="ic i-map"></span><span>State Meetings</span>
     </button>
-    <!-- Only for STAFF_ADMINS: shown when getDropdownData says canManageStaff.
-         Called Admin, with a Lists tab, for those it also says canManageLists. -->
+    <!-- Only for STAFF_ADMINS: shown when getDropdownData says canManageStaff, and
+         at once on later visits (stNavAtStart). Called Admin, with a Lists tab,
+         for those it also says canManageLists. -->
     <button type="button" class="nav-item" id="nav-staff" onclick="showView('staff')" style="display:none;">
       <span class="ic i-people" id="nav-staff-icon"></span><span id="nav-staff-label">Staff Manage</span>
     </button>
@@ -896,7 +897,7 @@
   </div>
   <div class="sidebar-bottom">
     <button type="button" class="key btn-logout i-out" onclick="logout()">Logout</button>
-    <div class="version">Version 1.55 &middot; 29 Dec 2026</div>
+    <div class="version">Version 1.56 &middot; 29 Dec 2026</div>
   </div>
  </div>
 </div>
@@ -1998,6 +1999,7 @@
     if (_role === 'State') {
       document.getElementById('nav-state').style.display = '';
     }
+    stNavAtStart();   // Admin or Staff Manage, for those who had it last time
 
     // Every role can pick the meeting's district (own scope + state-level extras like LUCKNOW),
     // so anyone can file a meeting held in Lucknow even without a district team there.
@@ -2061,10 +2063,14 @@
     bindPlanDraft();
     restorePlanDraftOnce();
 
-    gasFetch('getDropdownData', { email: SESSION.email }, populateDropdowns, function() {
-      // The lists from the page are on screen and keep working. Only the
-      // block list and the last-met line have to wait for another visit.
-    });
+    // The lists from the page are on screen and keep working. The block list,
+    // the last-met line and the Admin menu item come with this answer, so when
+    // every try is refused it is asked for again, quietly, twice more.
+    (function askDropdowns(waits) {
+      gasFetch('getDropdownData', { email: SESSION.email }, populateDropdowns, function() {
+        if (waits.length) setTimeout(function() { askDropdowns(waits.slice(1)); }, waits[0]);
+      });
+    })([10000, 30000]);
 
     // Warm Manage and My Meetings so the first tap is instant. Side by side,
     // not one after the other: chained, the second list could not start until
@@ -3777,7 +3783,9 @@
       forceLogout('Your access has been revoked. Please contact Admin.');
       return;
     }
-    stShowNav(!!(data && data.canManageStaff), !!(data && data.canManageLists));
+    // Only a real answer decides about the Admin menu item. A reply such as
+    // "being repaired right now" says nothing about it and leaves it alone.
+    if (data && typeof data.canManageStaff === 'boolean') stShowNav(data.canManageStaff, !!data.canManageLists);
     _blocksByDistrict = (data && data.blocksByDistrict) || {};
     _metBefore = (data && data.metBefore) || [];
     refreshBlockOptions();
@@ -5307,8 +5315,23 @@
   // lists: getDropdownData said canManageLists. The menu item is
   // then called Admin and the page gets a Lists tab; for everyone else it is
   // Staff Manage exactly as before.
+  // The answer is also kept in this browser, for this person only. It can take
+  // half a minute to come, and the item used to stay hidden all that time, or
+  // for the whole visit when every try was refused. stNavAtStart shows it from
+  // what was kept, and the answer then corrects it. That opens nothing: the
+  // server checks every action again.
+  function stNavKey() { return 'eg_staff_nav_' + String(SESSION.email || '').trim().toLowerCase(); }
+  function stNavAtStart() {
+    var was = '';
+    try { was = localStorage.getItem(stNavKey()) || ''; } catch (e) {}
+    if (was === 'admin' || was === 'staff') stShowNav(true, was === 'admin');
+  }
   function stShowNav(on, lists) {
     _st.lists = !!lists;
+    try {
+      if (on || lists) localStorage.setItem(stNavKey(), lists ? 'admin' : 'staff');
+      else localStorage.removeItem(stNavKey());
+    } catch (e) {}
     var n = document.getElementById('nav-staff'); if (n) n.style.display = (on || lists) ? '' : 'none';
     var lab = document.getElementById('nav-staff-label'), ic = document.getElementById('nav-staff-icon');
     if (lab) lab.textContent = lists ? 'Admin' : 'Staff Manage';
