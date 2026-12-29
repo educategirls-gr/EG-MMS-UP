@@ -47,7 +47,11 @@ function getReportData() {
         if (em) blockMap[em] = (ed[i][1] || '').toString().trim(); // B = Block
       }
     }
-    function blk(email) { return blockMap[(email || '').toString().trim().toLowerCase()] || ''; }
+    var left = leftBlocks_();   // people who have left: their meetings keep their block
+    function blk(email) {
+      var k = (email || '').toString().trim().toLowerCase();
+      return k in blockMap ? blockMap[k] : (left[k] ? left[k].last : '');
+    }
 
     var meetings = [];
 

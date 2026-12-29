@@ -244,7 +244,7 @@ function invalidateUser(email, district) {
 // sheet copies, the portal's data, and each person's lists and dashboard views.
 // Changes nothing in the sheet.
 function CACHE_clearAll() {
-  var keys = ['reportData', 'empMaster', 'allEmp', 'stateMtg_all', 'docUrlMap', 'meetingZoneMap', 'stats__0_', 'stats__1_'];
+  var keys = ['reportData', 'empMaster', 'allEmp', 'leftBlocks', 'stateMtg_all', 'docUrlMap', 'meetingZoneMap', 'stats__0_', 'stats__1_'];
   var mirror = empMirrorRead_() || {}, people = Object.keys(mirror), names = {};
   // Districts as the zone list spells them and as the employee sheet does
   // (MAHARAJGANJ / MAHRAJGANJ): the keys carry whichever the session had.

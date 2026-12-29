@@ -9,9 +9,32 @@ function blockSet_(s) {
   return o;
 }
 function officerBlockMap_() {
-  var map = empMirrorRead_() || {}, out = {};
-  for (var em in map) out[em.toLowerCase()] = empBlocks_(map[em]);
+  var map = empMirrorRead_() || {}, left = leftBlocks_(), out = {};
+  for (var e in left) out[e] = left[e].all;
+  for (var em in map) out[em.toLowerCase()] = empBlocks_(map[em]);   // the staff list wins
   return out;
+}
+// Someone who has left is out of the staff list, but the meetings they held stay
+// and keep the block they were in. That is read from the Removed Staff tab:
+// email -> { last: the block of their last row, all: every block they had }.
+// Kept for half an hour and forgotten at every staff change. It is an extra: if
+// the tab cannot be read those meetings show no block, and nothing else changes,
+// so a failure here does not count towards the breaker (02_Cache.gs).
+function leftBlocks_() {
+  var hit = cGet('leftBlocks');
+  if (hit) return hit;
+  if (sheetBreakerTripped_() || requestBudgetSpent_()) return {};
+  try {
+    var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(STAFF_REMOVED_SHEET);
+    var rows = sh ? sh.getDataRange().getValues() : [], map = {}, out = {};
+    for (var i = 1; i < rows.length; i++) {
+      var em = (rows[i][4] || '').toString().trim().toLowerCase();
+      if (em) empKeep_(map, em, { district: (rows[i][0] || '').toString().trim(), block: (rows[i][1] || '').toString().trim() });
+    }
+    for (var e in map) out[e] = { last: map[e].block, all: empBlocks_(map[e]) };
+    cPut('leftBlocks', out, C_TTL_EMP);
+    return out;
+  } catch (err) { cPut('leftBlocks', {}, 60); return {}; }
 }
 // What the page gets: the list, and the names of the blocks it covers.
 function blockMeetingsFor_(session) {
@@ -272,8 +295,11 @@ function getDistrictAllMeetings(district) {
     var cacheKey = 'distMtg_' + distL;
     // Each row says which block the official sits in and which block(s) the
     // officer works in, for the block filter and Block Meetings.
-    var _offMap = officerBlockMap_();
-    function offB(email) { return _offMap[(email || '').toString().trim().toLowerCase()] || ''; }
+    var _offMap = null;   // made when the first row needs it, after the sheet has answered
+    function offB(email) {
+      if (!_offMap) _offMap = officerBlockMap_();
+      return _offMap[(email || '').toString().trim().toLowerCase()] || '';
+    }
     var hit      = cGet(cacheKey);
     if (hit) return hit;
 
