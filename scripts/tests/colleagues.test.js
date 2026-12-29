@@ -26,7 +26,7 @@ const MASTER = {};
 function load(master) {
   const mail = [];
   const E = {
-    STATE_NAME: 'Uttar Pradesh', SITE_HOST: 'dataimpact.in',
+    STATE_NAME: 'Uttar Pradesh', SITE_HOST: 'up.dataimpact.in',
     MailApp: { sendEmail: (o) => mail.push(o) },
     empMirrorRead_: () => master, empReadFromSheet_: () => null
   };

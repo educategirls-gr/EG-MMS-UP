@@ -24,7 +24,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const PAGES = {
-  index:     { dir: path.join(ROOT, 'web', 'index'),     out: path.join(ROOT, 'docs', 'index.html'),     scripts: 2, styles: 1 },
+  index:     { dir: path.join(ROOT, 'web', 'index'),     out: path.join(ROOT, 'docs', 'index.html'),     scripts: 3, styles: 1 },
   dashboard: { dir: path.join(ROOT, 'web', 'dashboard'), out: path.join(ROOT, 'docs', 'dashboard.html'), scripts: 2, styles: 1 },
   report:    { dir: path.join(ROOT, 'web', 'report'),    out: path.join(ROOT, 'docs', 'report.html'),    scripts: 3, styles: 1 }
 };

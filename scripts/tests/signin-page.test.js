@@ -42,7 +42,7 @@ function open(saved, now) {
   return w;
 }
 
-ok('the page has two scripts: the sign in, and apart from it the drawing', scripts.length === 2 && /function doPasswordLogin/.test(scripts[0]) && !/paintScene/.test(scripts[0]) && /paintScene/.test(scripts[1]), scripts.length);
+ok('the page has three scripts: the sign in, and apart from it the drawing and the old address', scripts.length === 3 && !/dataimpact/.test(scripts[0]) && /function doPasswordLogin/.test(scripts[0]) && !/paintScene/.test(scripts[0]) && /paintScene/.test(scripts[1]), scripts.length);
 const asked = [...new Set([...scripts[0].matchAll(/getElementById\('([\w-]+)'\)/g)].map((m) => m[1]))].concat(['alert-email', 'alert-otp', 'alert-setpw']);
 ok('every id the script asks for is on the page', asked.every((id) => body.includes('id="' + id + '"')), asked.filter((id) => !body.includes('id="' + id + '"')));
 const calls = [...body.matchAll(/\son\w+="([^"]*)"/g)].map((m) => m[1]).join(';').match(/\w+(?=\()/g).filter((n) => ['getElementById', 'focus', 'if'].indexOf(n) < 0);

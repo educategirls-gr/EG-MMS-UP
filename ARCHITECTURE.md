@@ -31,7 +31,7 @@ The system now covers the whole loop:
 ```
 Browser (phone mostly)
    |
-   |-- dataimpact.in  (GitHub Pages, static)
+   |-- up.dataimpact.in  (GitHub Pages, static)
    |      index.html        sign-in (built from web/index/)
    |      dashboard.html    the officer app (built from web/dashboard/)
    |      report.html + 3   the open analytics portal (built from web/report/)
@@ -53,7 +53,7 @@ Browser (phone mostly)
 | Backend | Google Apps Script, 22 numbered files (`01_Config.gs` to `23_EmployeeLookup.gs`; 22 is not used yet) and `Setup.gs`. Until 27 Dec 2026 this was one file, `Code.gs` |
 | Frontend | HTML, CSS and plain JavaScript, no framework. Sign-in, the app and the portal are joined from `web/` by `build-pages.js` |
 | Database | One Google Spreadsheet, nine tabs, and three more the app writes as a record |
-| Hosting | GitHub Pages on a custom domain, `dataimpact.in` |
+| Hosting | GitHub Pages on a custom domain, `up.dataimpact.in`. Every state has its own name under dataimpact.in (Rajasthan `raj.dataimpact.in`). Until 29 Dec 2026 UP was at `dataimpact.in` itself, which now sends people on to `up.dataimpact.in` and is to become the home page of all states; it is a repository of its own, `educategirls-gr/mms` |
 | Deployment | `clasp` for the script, `git push` for the site |
 | Runs as | `gr@educategirls.ngo`, web app access `ANYONE_ANONYMOUS` |
 | Cost | Zero. Everything is inside the existing Workspace account. |
@@ -373,10 +373,10 @@ Everything here exists because something failed badly once.
 **Frontend**
 
 ```bash
-git push educategirls main     # GitHub Pages rebuilds dataimpact.in
+git push educategirls main     # GitHub Pages rebuilds up.dataimpact.in
 ```
 
-Remote `educategirls` is production. `origin` is a stale personal fork; do not use it. Pages caches HTML for ten minutes, so a browser can hold the previous version that long; `Ctrl+Shift+R` after a deploy.
+Remote `educategirls` is production: `github.com/educategirls-gr/EG-MMS-UP`. Its older home `educategirls-gr/mms` holds only the few pages at `dataimpact.in` that send people on (GitHub Pages serves one address per repository); the app's history up to 29 Dec 2026 is in both. `origin` is a stale personal fork; do not use it. Pages caches HTML for ten minutes, so a browser can hold the previous version that long; `Ctrl+Shift+R` after a deploy.
 
 **Backend**
 

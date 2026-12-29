@@ -22,7 +22,7 @@ function firstDiff(x, y) {
 }
 
 // How many parts each page is put together from: the styles and scripts of its own, and those out of web/shared.
-const PARTS = { index: 4, dashboard: 19, report: 14 };
+const PARTS = { index: 5, dashboard: 19, report: 14 };
 
 Object.keys(PAGES).forEach(function(name) {
   const p = PAGES[name], web = 'web/' + name, doc = 'docs/' + name + '.html';

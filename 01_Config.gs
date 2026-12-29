@@ -22,7 +22,7 @@ var ALLOWED_DOMAIN   = 'educategirls.ngo';
 // email, the monthly report and the AI prompts take the name from here. There
 // is a copy per state now (Rajasthan since 1 Oct 2026), and someone with access
 // to two of them gets codes and reports from both, so each says which it is.
-// A new state's copy changes these two lines and docs/state.js, nothing else.
+// A new state's copy changes these two lines, docs/state.js and docs/CNAME, nothing else.
 var STATE_NAME = 'Uttar Pradesh';
-var SITE_HOST  = 'dataimpact.in';
+var SITE_HOST  = 'up.dataimpact.in';
 

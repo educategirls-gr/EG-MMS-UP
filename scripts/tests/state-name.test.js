@@ -43,7 +43,8 @@ const fails = [];
 const ok = (label, cond, extra) => { console.log((cond ? 'ok   ' : 'FAIL ') + label + (cond ? '' : '   ' + (extra || ''))); if (!cond) fails.push(label); };
 
 const STATE = varVal('STATE_NAME'), HOST = varVal('SITE_HOST');
-ok('Code.gs sets STATE_NAME and SITE_HOST', STATE === 'Uttar Pradesh' && HOST === 'dataimpact.in', STATE + ' / ' + HOST);
+ok('Code.gs sets STATE_NAME and SITE_HOST', STATE === 'Uttar Pradesh' && HOST === 'up.dataimpact.in', STATE + ' / ' + HOST);
+ok('the emails name the address the site is really at (docs/CNAME)', HOST === fs.readFileSync('docs/CNAME', 'utf8').trim(), HOST);
 
 const meeting = { colleagueName: 'Colleague', adhikariName: 'Ramesh Kumar', adhikariPost: 'BSA', district: 'UNNAO',
                   meetingDate: '2026-10-05', meetingTime: '11:00 AM', purpose: 'Enrollment', agenda: 'Agenda',
